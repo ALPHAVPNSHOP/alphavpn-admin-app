@@ -49,7 +49,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-                CrashLog.init(this)
+        CrashLog.init(this)
         val prevCrash = CrashLog.readCrash()
         val lastStep = CrashLog.last()
         CrashLog.clear()
@@ -81,8 +81,6 @@ class MainActivity : Activity() {
         AlphaVpnService.listener = null
         super.onPause()
     }
-
-    // ---------- экраны ----------
 
     private fun showLogin() {
         root.removeAllViews()
@@ -123,27 +121,20 @@ class MainActivity : Activity() {
         root.addView(infoView)
         errorView = label("").apply { setTextColor(Color.parseColor("#FF4D5E")) }
         root.addView(errorView)
-
         spinner = Spinner(this)
         root.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(18) })
-
         connectBtn = button("Подключить").apply { isEnabled = false }
         root.addView(connectBtn)
         connectBtn!!.setOnClickListener { toggle() }
-
         val refresh = button("Обновить подписку", secondary = true)
         refresh.setOnClickListener { loadSubscription() }
         root.addView(refresh)
-
         val logout = button("Выйти", secondary = true)
         logout.setOnClickListener { logout() }
         root.addView(logout)
-
         render(AlphaVpnService.running, null)
         loadSubscription()
     }
-
-    // ---------- логика ----------
 
     private fun loadSubscription() {
         val token = prefs.getString("token", null) ?: return showLogin()
@@ -196,11 +187,15 @@ class MainActivity : Activity() {
     private fun startVpn() {
         val cfg = pendingConfig ?: return
         statusView?.text = "Подключение…"
-        startService(
-            Intent(this, AlphaVpnService::class.java)
-                .setAction(AlphaVpnService.ACTION_START)
-                .putExtra(AlphaVpnService.EXTRA_CONFIG, cfg)
-        )
+        try {
+            startService(
+                Intent(this, AlphaVpnService::class.java)
+                    .setAction(AlphaVpnService.ACTION_START)
+                    .putExtra(AlphaVpnService.EXTRA_CONFIG, cfg)
+            )
+        } catch (e: Throwable) {
+            errorView?.text = "Не удалось запустить сервис: ${e.message}"
+        }
     }
 
     private fun logout() {
@@ -237,8 +232,6 @@ class MainActivity : Activity() {
             SimpleDateFormat("dd.MM.yyyy", Locale.getDefault()).format(Date(s.expireEpoch * 1000)) else "—"
         return "Использовано $used ГБ · $total\nДействует до $until"
     }
-
-    // ---------- мелкие помощники для UI ----------
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 

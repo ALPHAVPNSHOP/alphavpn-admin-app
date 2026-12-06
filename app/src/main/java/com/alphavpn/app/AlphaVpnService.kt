@@ -22,6 +22,7 @@ class AlphaVpnService : VpnService() {
     private fun startVpn(config: String) {
         if (running) return
         try {
+            CrashLog.step("xray-start")
             XrayCore.start(this, config)
 
             val builder = Builder()
@@ -34,6 +35,7 @@ class AlphaVpnService : VpnService() {
             // Трафик самого приложения (в т.ч. сокеты Xray к серверу) идёт мимо туннеля
             builder.addDisallowedApplication(packageName)
 
+            CrashLog.step("establish")
             val pfd = builder.establish() ?: throw IllegalStateException("VPN не разрешён системой")
             tun = pfd
 
@@ -43,9 +45,12 @@ class AlphaVpnService : VpnService() {
                 "socks5:\n  port: ${XrayConfig.SOCKS_PORT}\n  address: 127.0.0.1\n  udp: 'udp'\n" +
                 "misc:\n  log-level: warn\n"
             )
+            CrashLog.step("hev-start")
             TProxyService.TProxyStartService(yml.absolutePath, pfd.fd)
             publish(true, null)
+            CrashLog.step("ok")
         } catch (e: Throwable) {
+            CrashLog.step("err:" + (e.message ?: e.javaClass.simpleName))
             stopVpn(e.message ?: e.javaClass.simpleName)
         }
     }
