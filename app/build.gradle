@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+}
+
+android {
+    namespace 'com.alphavpn.app'
+    compileSdk 34
+    ndkVersion "26.1.10909125"
+
+    defaultConfig {
+        applicationId "com.alphavpn.app"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0.0"
+        buildConfigField "String", "BASE_URL", "\"https://alphavpnshop.ru\""
+        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }
+    }
+
+    externalNativeBuild {
+        ndkBuild { path "src/main/jni/Android.mk" }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.debug
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = '17' }
+    buildFeatures { buildConfig true }
+}
+
+dependencies {
+    // libv2ray.aar (ядро Xray) скачивается в app/libs на шаге CI
+    implementation fileTree(dir: 'libs', include: ['*.aar'])
+}

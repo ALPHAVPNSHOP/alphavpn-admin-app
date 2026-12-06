@@ -1,0 +1,112 @@
+package com.alphavpn.app
+
+import android.util.Base64
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLDecoder
+
+class ApiException(message: String) : Exception(message)
+
+data class Server(val name: String, val link: String)
+data class SubInfo(val servers: List<Server>, val usedBytes: Long, val totalBytes: Long, val expireEpoch: Long)
+
+object Api {
+    private const val UA = "AlphaVPN-Android/1.0"
+
+    private fun open(url: String, method: String, token: String?, extra: Map<String, String>?): HttpURLConnection {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.requestMethod = method
+        c.connectTimeout = 15000
+        c.readTimeout = 20000
+        c.setRequestProperty("User-Agent", UA)
+        if (token != null) c.setRequestProperty("Authorization", "Bearer $token")
+        extra?.forEach { (k, v) -> c.setRequestProperty(k, v) }
+        return c
+    }
+
+    private fun readBody(c: HttpURLConnection): String {
+        val s = if (c.responseCode in 200..299) c.inputStream else c.errorStream
+        return s?.bufferedReader()?.use { it.readText() } ?: ""
+    }
+
+    /** POST /api/auth/login -> access_token */
+    fun login(email: String, password: String): String {
+        val c = open(BuildConfig.BASE_URL + "/api/auth/login", "POST", null, null)
+        c.doOutput = true
+        c.setRequestProperty("Content-Type", "application/json")
+        c.outputStream.use {
+            it.write(JSONObject().put("email", email).put("password", password).toString().toByteArray())
+        }
+        val text = readBody(c)
+        if (c.responseCode !in 200..299) {
+            val detail = try { JSONObject(text).opt("detail") as? String } catch (_: Exception) { null }
+            throw ApiException(detail ?: "Ошибка входа (${c.responseCode})")
+        }
+        return JSONObject(text).getString("access_token")
+    }
+
+    /** GET /api/account/orders -> subscription_url последнего оплаченного заказа */
+    fun subscriptionUrl(token: String): String {
+        val c = open(BuildConfig.BASE_URL + "/api/account/orders", "GET", token, null)
+        val text = readBody(c)
+        if (c.responseCode == 401) throw ApiException("SESSION")
+        if (c.responseCode !in 200..299) throw ApiException("Не удалось получить подписку (${c.responseCode})")
+        val orders = JSONObject(text).getJSONArray("orders")
+        for (i in 0 until orders.length()) {
+            val o = orders.getJSONObject(i)
+            val url = if (o.isNull("subscription_url")) "" else o.getString("subscription_url")
+            if (o.optString("status") == "paid" && url.isNotEmpty()) return url
+        }
+        throw ApiException("Активная подписка не найдена. Оформите тариф на сайте.")
+    }
+
+    /** Скачивает подписку Remnawave. Заголовки x-hwid и др. нужны для учёта устройств. */
+    fun fetchSubscription(url: String, deviceHeaders: Map<String, String>): SubInfo {
+        val c = open(url, "GET", null, deviceHeaders)
+        val raw = readBody(c).trim()
+        if (c.responseCode !in 200..299) throw ApiException("Сервер подписки вернул ${c.responseCode}")
+
+        val text = if (raw.contains("://")) raw else decodeBase64(raw)
+        val all = text.lines().map { it.trim() }
+            .filter { it.startsWith("vless://") }
+            .map { Server(nameOf(it), it) }
+
+        val real = all.filterNot { isStub(it) }
+        if (real.isEmpty()) throw ApiException(explain(all.firstOrNull()?.name ?: ""))
+
+        val info = c.getHeaderField("subscription-userinfo") ?: ""
+        fun num(key: String): Long =
+            Regex("$key=(\\d+)").find(info)?.groupValues?.get(1)?.toLongOrNull() ?: 0L
+        return SubInfo(real, num("upload") + num("download"), num("total"), num("expire"))
+    }
+
+    private fun decodeBase64(s: String): String {
+        val t = s.replace('-', '+').replace('_', '/')
+        val padded = t + "=".repeat((4 - t.length % 4) % 4)
+        return try { String(Base64.decode(padded, Base64.DEFAULT)) } catch (_: Exception) { "" }
+    }
+
+    private fun nameOf(link: String): String {
+        val i = link.indexOf('#')
+        if (i >= 0) return try { URLDecoder.decode(link.substring(i + 1), "UTF-8") } catch (_: Exception) { link.substring(i + 1) }
+        return "Сервер"
+    }
+
+    private fun isStub(s: Server): Boolean =
+        s.link.contains("@0.0.0.0:") ||
+        Regex("(?i)not supported|limit of devices|expired|disabled|limited|no hosts|check hosts|check internal")
+            .containsMatchIn(s.name)
+
+    private fun explain(name: String): String {
+        val n = name.lowercase()
+        return when {
+            "device" in n -> "Достигнут лимит устройств. Удалите ненужное устройство в личном кабинете на сайте."
+            "expired" in n -> "Подписка истекла. Продлите её на сайте."
+            "not supported" in n -> "Сервер не принял устройство. Обновите приложение."
+            "disabled" in n -> "Подписка отключена. Обратитесь в поддержку."
+            "limited" in n -> "Исчерпан трафик. Обратитесь в поддержку."
+            else -> "Нет доступных серверов. $name".trim()
+        }
+    }
+}
