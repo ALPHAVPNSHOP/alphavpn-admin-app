@@ -1,11 +1,16 @@
 package com.alphavpn.app
 
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
@@ -14,7 +19,9 @@ import android.os.Looper
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
+import android.view.animation.LinearInterpolator
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -37,15 +44,20 @@ class MainActivity : Activity() {
     private var servers: List<Server> = emptyList()
     private var pendingConfig: String? = null
 
+    private var dotView: View? = null
     private var statusView: TextView? = null
     private var infoView: TextView? = null
     private var errorView: TextView? = null
     private var spinner: Spinner? = null
     private var connectBtn: Button? = null
+    private var pulse: ObjectAnimator? = null
 
     private val bg = Color.parseColor("#0B0F0D")
     private val accent = Color.parseColor("#3DDC84")
+    private val accent2 = Color.parseColor("#2BB673")
     private val dim = Color.parseColor("#93A79C")
+    private val danger = Color.parseColor("#FF4D5E")
+    private val idle = Color.parseColor("#5B6B63")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -64,8 +76,11 @@ class MainActivity : Activity() {
         window.navigationBarColor = bg
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(bg)
-            setPadding(dp(22), dp(48), dp(22), dp(24))
+            background = GradientDrawable().apply {
+                orientation = GradientDrawable.Orientation.TOP_BOTTOM
+                colors = intArrayOf(Color.parseColor("#0C1310"), Color.parseColor("#0A0E0C"))
+            }
+            setPadding(dp(18), dp(46), dp(18), dp(22))
         }
         setContentView(root)
         if (prefs.getString("token", null) == null) showLogin() else showMain()
@@ -82,19 +97,18 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    // ---------- экраны ----------
     private fun showLogin() {
         root.removeAllViews()
-        statusView = null; connectBtn = null; spinner = null; infoView = null
+        dotView = null; statusView = null; connectBtn = null; spinner = null; infoView = null
         root.addView(title("ALPHAVPN"))
         root.addView(label("Войдите тем же email и паролем, что и на сайте"))
         val email = field("Email", InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS or InputType.TYPE_CLASS_TEXT)
         val pass = field("Пароль", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD)
-        root.addView(email); root.addView(pass)
-        val err = label("").apply { setTextColor(Color.parseColor("#FF4D5E")) }
+        val err = label("").apply { setTextColor(danger) }
         errorView = err
-        root.addView(err)
         val btn = button("Войти")
-        root.addView(btn)
+        root.addView(card(email, pass, err, btn))
         btn.setOnClickListener {
             val e = email.text.toString().trim()
             val p = pass.text.toString()
@@ -115,27 +129,40 @@ class MainActivity : Activity() {
     private fun showMain() {
         root.removeAllViews()
         root.addView(title("ALPHAVPN"))
-        statusView = label("Не подключено").apply { textSize = 18f; setTextColor(Color.WHITE) }
-        root.addView(statusView)
+
+        dotView = View(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(12), dp(12)).apply { marginEnd = dp(10); gravity = Gravity.CENTER_VERTICAL }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(idle) }
+        }
+        statusView = TextView(this).apply { text = "Не подключено"; textSize = 17f; setTextColor(Color.WHITE) }
+        val pill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(dotView); addView(statusView)
+        }
         infoView = label("Загрузка подписки…")
-        root.addView(infoView)
-        errorView = label("").apply { setTextColor(Color.parseColor("#FF4D5E")) }
-        root.addView(errorView)
-        spinner = Spinner(this)
-        root.addView(spinner, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(18) })
+        errorView = label("").apply { setTextColor(danger) }
+        root.addView(card(pill, infoView, errorView))
+
+        root.addView(card(label("СЕРВЕР"), Spinner(this).also { spinner = it }
+            .apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)) }))
+
         connectBtn = button("Подключить").apply { isEnabled = false }
-        root.addView(connectBtn)
+        connectBtn!!.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(14) }
         connectBtn!!.setOnClickListener { toggle() }
+        root.addView(connectBtn)
+
         val refresh = button("Обновить подписку", secondary = true)
         refresh.setOnClickListener { loadSubscription() }
-        root.addView(refresh)
         val logout = button("Выйти", secondary = true)
         logout.setOnClickListener { logout() }
-        root.addView(logout)
+        root.addView(card(refresh, logout))
+
         render(AlphaVpnService.running, null)
         loadSubscription()
     }
 
+    // ---------- логика ----------
     private fun loadSubscription() {
         val token = prefs.getString("token", null) ?: return showLogin()
         infoView?.text = "Загрузка подписки…"
@@ -206,8 +233,23 @@ class MainActivity : Activity() {
     }
 
     private fun render(running: Boolean, error: String?) {
-        statusView?.text = if (running) "Подключено" else "Не подключено"
-        statusView?.setTextColor(if (running) accent else Color.WHITE)
+        statusView?.text = when {
+            error != null -> "Ошибка"
+            running -> "Подключено"
+            else -> "Не подключено"
+        }
+        statusView?.setTextColor(if (running && error == null) accent else Color.WHITE)
+        (dotView?.background as? GradientDrawable)?.setColor(
+            if (error != null) danger else if (running) accent else idle
+        )
+        if (running && error == null) {
+            if (pulse == null) pulse = ObjectAnimator.ofFloat(dotView, "alpha", 1f, 0.35f, 1f).apply {
+                duration = 1400; repeatCount = ValueAnimator.INFINITE; interpolator = LinearInterpolator()
+            }
+            pulse?.start()
+        } else {
+            pulse?.cancel(); pulse = null; dotView?.alpha = 1f
+        }
         connectBtn?.text = if (running) "Отключить" else "Подключить"
         if (error != null) errorView?.text = "Ошибка подключения: $error"
     }
@@ -233,27 +275,59 @@ class MainActivity : Activity() {
         return "Использовано $used ГБ · $total\nДействует до $until"
     }
 
+    // ---------- помощники UI ----------
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    private fun card(vararg views: View): LinearLayout {
+        val l = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.parseColor("#12FFFFFF"))
+                setStroke(dp(1), Color.parseColor("#1AFFFFFF"))
+            }
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12) }
+        }
+        views.forEach { l.addView(it) }
+        return l
+    }
+
     private fun title(t: String) = TextView(this).apply {
-        text = t; textSize = 28f; typeface = Typeface.DEFAULT_BOLD; setTextColor(accent)
-        setPadding(0, 0, 0, dp(10))
+        text = "🛡  $t"; textSize = 27f; typeface = Typeface.DEFAULT_BOLD; setTextColor(accent)
+        letterSpacing = 0.03f; setPadding(0, 0, 0, dp(4))
     }
 
     private fun label(t: String) = TextView(this).apply {
-        text = t; textSize = 14f; setTextColor(dim); setPadding(0, dp(6), 0, dp(6))
+        text = t; textSize = 14f; setTextColor(dim); setPadding(0, dp(4), 0, dp(4))
     }
 
     private fun field(hint: String, type: Int) = EditText(this).apply {
         this.hint = hint; inputType = type; setTextColor(Color.WHITE); setHintTextColor(dim)
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(10) }
+        setBackground(GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat(); setColor(Color.parseColor("#0EFFFFFF"))
+            setStroke(dp(1), Color.parseColor("#22FFFFFF"))
+        })
+        setPadding(dp(16), dp(14), dp(16), dp(14))
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) }
+        setOnFocusChangeListener { _, hasFocus ->
+            (background as? GradientDrawable)?.setStroke(dp(1), if (hasFocus) accent else Color.parseColor("#22FFFFFF"))
+        }
     }
 
     private fun button(t: String, secondary: Boolean = false) = Button(this).apply {
-        text = t; isAllCaps = false; gravity = Gravity.CENTER
+        text = t; isAllCaps = false; gravity = Gravity.CENTER; textSize = 16f
         setTextColor(if (secondary) Color.WHITE else Color.parseColor("#06120C"))
-        setBackgroundColor(if (secondary) Color.parseColor("#1E2A26") else accent)
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(14) }
+        val shape = GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            if (secondary) { setColor(Color.parseColor("#16FFFFFF")); setStroke(dp(1), Color.parseColor("#26FFFFFF")) }
+            else { orientation = GradientDrawable.Orientation.LEFT_RIGHT; colors = intArrayOf(accent, accent2) }
+        }
+        background = shape
+        val mask = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(Color.WHITE) }
+        foreground = RippleDrawable(ColorStateList.valueOf(Color.parseColor("#33FFFFFF")), null, mask)
+        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(52)).apply { topMargin = dp(10) }
+        elevation = if (secondary) 0f else dp(2).toFloat()
     }
 
     companion object { private const val REQ_VPN = 1 }
