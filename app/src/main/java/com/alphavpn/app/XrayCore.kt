@@ -21,7 +21,7 @@ object XrayCore {
             override fun onEmitStatus(p0: Long, p1: String?): Long = 0
         }
         val c = Libv2ray.newCoreController(handler)
-        c.startLoop(configJson)
+                c.startLoop(configJson, 0)
         controller = c
     }
 
