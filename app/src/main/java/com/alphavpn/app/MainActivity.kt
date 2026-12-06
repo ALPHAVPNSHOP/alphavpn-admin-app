@@ -130,33 +130,39 @@ class MainActivity : Activity() {
         root.removeAllViews()
         root.addView(title("ALPHAVPN"))
 
-        dotView = View(this).apply {
+        val dot = View(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(12), dp(12)).apply { marginEnd = dp(10); gravity = Gravity.CENTER_VERTICAL }
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(idle) }
         }
-        statusView = TextView(this).apply { text = "Не подключено"; textSize = 17f; setTextColor(Color.WHITE) }
+        dotView = dot
+        val stat = TextView(this).apply { text = "Не подключено"; textSize = 17f; setTextColor(Color.WHITE) }
+        statusView = stat
         val pill = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            addView(dotView); addView(statusView)
+            addView(dot); addView(stat)
         }
-        infoView = label("Загрузка подписки…")
-        errorView = label("").apply { setTextColor(danger) }
-        root.addView(card(pill, infoView, errorView))
+        val info = label("Загрузка подписки…")
+        infoView = info
+        val err = label("").apply { setTextColor(danger) }
+        errorView = err
+        root.addView(card(pill, info, err))
 
-        root.addView(card(label("СЕРВЕР"), Spinner(this).also { spinner = it }
-            .apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)) }))
+        val spin = Spinner(this).apply { layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50)) }
+        spinner = spin
+        root.addView(card(label("СЕРВЕР"), spin))
 
-        connectBtn = button("Подключить").apply { isEnabled = false }
-        connectBtn!!.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(14) }
-        connectBtn!!.setOnClickListener { toggle() }
-        root.addView(connectBtn)
+        val btn = button("Подключить").apply { isEnabled = false }
+        btn.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(14) }
+        btn.setOnClickListener { toggle() }
+        connectBtn = btn
+        root.addView(btn)
 
         val refresh = button("Обновить подписку", secondary = true)
         refresh.setOnClickListener { loadSubscription() }
-        val logout = button("Выйти", secondary = true)
-        logout.setOnClickListener { logout() }
-        root.addView(card(refresh, logout))
+        val logoutBtn = button("Выйти", secondary = true)
+        logoutBtn.setOnClickListener { logout() }
+        root.addView(card(refresh, logoutBtn))
 
         render(AlphaVpnService.running, null)
         loadSubscription()
