@@ -49,6 +49,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+                CrashLog.install(applicationContext)
         prefs = getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
         window.statusBarColor = bg
         window.navigationBarColor = bg
@@ -59,6 +60,7 @@ class MainActivity : Activity() {
         }
         setContentView(root)
         if (prefs.getString("token", null) == null) showLogin() else showMain()
+                CrashLog.showIfAny(this)
     }
 
     override fun onResume() {
