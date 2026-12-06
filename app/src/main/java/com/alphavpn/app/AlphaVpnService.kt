@@ -1,5 +1,6 @@
-import hev.htproxy.TProxyService
 package com.alphavpn.app
+
+import hev.htproxy.TProxyService
 
 import android.content.Intent
 import android.net.VpnService
