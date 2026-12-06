@@ -16,7 +16,7 @@ object CrashLog {
         try {
             stepFile.writeText(stepName)
         } catch (e: Exception) {
-            // Игнорируем ошибки записи
+            // РРіРЅРѕСЂРёСЂСѓРµРј РѕС€РёР±РєРё Р·Р°РїРёСЃРё
         }
     }
 
@@ -32,7 +32,7 @@ object CrashLog {
         }
     }
 
-    fun readStep(): String? {
+    fun last(): String? {
         return try {
             if (stepFile.exists()) {
                 stepFile.readText()
@@ -49,7 +49,7 @@ object CrashLog {
             if (crashFile.exists()) crashFile.delete()
             if (stepFile.exists()) stepFile.delete()
         } catch (e: Exception) {
-            // Игнорируем ошибки удаления
+            // РРіРЅРѕСЂРёСЂСѓРµРј РѕС€РёР±РєРё СѓРґР°Р»РµРЅРёСЏ
         }
     }
 }
