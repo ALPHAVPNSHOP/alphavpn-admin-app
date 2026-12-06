@@ -4,5 +4,13 @@ local.properties
 .idea/
 *.iml
 app/libs/*.aar
+!app/libs/hev-socks5-tunnel.aar
 app/src/main/jni/hev-socks5-tunnel/
 api-probe.txt
+/aar-check/
+/aar-classes/
+/aar-check.zip
+/aar-classes.zip
+/apk/
+/apk-extracted/
+/apk-check.zip
