@@ -56,6 +56,11 @@ jobs:
       - name: Fetch hev-socks5-tunnel (tun2socks)
         run: git clone --recursive --depth 1 https://github.com/heiher/hev-socks5-tunnel app/src/main/jni/hev-socks5-tunnel
 
+      - name: Build hev-socks5-tunnel (.so)
+        run: |
+          cd app/src/main/jni/hev-socks5-tunnel
+          /ndk/26.1.10909125/ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk NDK_APPLICATION_MK=Application.mk
+
       - name: Probe libv2ray API
         continue-on-error: true
         run: |
