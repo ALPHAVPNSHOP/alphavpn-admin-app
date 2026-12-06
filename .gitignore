@@ -14,3 +14,6 @@ api-probe.txt
 /apk/
 /apk-extracted/
 /apk-check.zip
+
+# Не коммитить собранные APK
+apk/
