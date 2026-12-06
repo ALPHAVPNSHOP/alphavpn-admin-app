@@ -53,9 +53,6 @@ jobs:
           curl -fL -o app/libs/libv2ray.aar https://github.com/2dust/AndroidLibXrayLite/releases/latest/download/libv2ray.aar
           ls -l app/libs
 
-      - name: Fetch hev-socks5-tunnel (tun2socks)
-        run: git clone --recursive --depth 1 https://github.com/heiher/hev-socks5-tunnel app/src/main/jni/hev-socks5-tunnel
-
       - name: Probe libv2ray API
         continue-on-error: true
         run: |

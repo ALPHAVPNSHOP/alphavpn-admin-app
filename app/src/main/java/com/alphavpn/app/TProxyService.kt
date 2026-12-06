@@ -1,4 +1,4 @@
-package com.alphavpn.app
+package hev.htproxy
 
 /**
  * JNI-обёртка hev-socks5-tunnel. Имя пакета и класса должны совпадать с
