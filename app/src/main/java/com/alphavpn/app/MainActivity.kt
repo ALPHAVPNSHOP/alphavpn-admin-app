@@ -49,6 +49,16 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+                CrashLog.init(this)
+        val prevCrash = CrashLog.readCrash()
+        val lastStep = CrashLog.last()
+        CrashLog.clear()
+        if (prevCrash != null || (lastStep != "-" && lastStep != "ok")) {
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Прошлый запуск упал")
+                .setMessage("step=$lastStep\n\n" + (prevCrash ?: "(native-краш: java-стека нет, смотри step)"))
+                .setPositiveButton("OK", null).show()
+        }
         prefs = getSharedPreferences("alphavpn", Context.MODE_PRIVATE)
         window.statusBarColor = bg
         window.navigationBarColor = bg
