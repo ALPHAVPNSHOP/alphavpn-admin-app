@@ -14,7 +14,7 @@ object XrayCore {
 
     fun start(ctx: Context, configJson: String) {
         stop()
-        Libv2ray.initCoreEnv(ctx.filesDir.absolutePath, "alphavpn-xudp-key")
+        Libv2ray.initCoreEnv(ctx.filesDir.absolutePath, "")
         val handler = object : CoreCallbackHandler {
             override fun startup(): Long = 0
             override fun shutdown(): Long = 0
