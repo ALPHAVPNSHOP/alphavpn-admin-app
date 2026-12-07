@@ -34,11 +34,13 @@ class AlphaVpnService : VpnService() {
                 .addRoute("0.0.0.0", 0)
                 .addDnsServer("1.1.1.1")
                 .addDnsServer("8.8.8.8")
-            // Трафик самого приложения (в т.ч. сокеты Xray к серверу) идёт мимо туннеля
+            // Kill Switch: блокировать весь трафик при обрыве туннеля
+            .setBlocking(true)
+            // РўСЂР°С„РёРє СЃР°РјРѕРіРѕ РїСЂРёР»РѕР¶РµРЅРёСЏ (РІ С‚.С‡. СЃРѕРєРµС‚С‹ Xray Рє СЃРµСЂРІРµСЂСѓ) РёРґС‘С‚ РјРёРјРѕ С‚СѓРЅРЅРµР»СЏ
             builder.addDisallowedApplication(packageName)
 
             CrashLog.step("establish")
-            val pfd = builder.establish() ?: throw IllegalStateException("VPN не разрешён системой")
+            val pfd = builder.establish() ?: throw IllegalStateException("VPN РЅРµ СЂР°Р·СЂРµС€С‘РЅ СЃРёСЃС‚РµРјРѕР№")
             tun = pfd
 
             val yml = File(filesDir, "hev.yml")
