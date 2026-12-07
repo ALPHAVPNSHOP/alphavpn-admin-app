@@ -17,3 +17,4 @@ api-probe.txt
 
 # Не коммитить собранные APK
 apk/
+!app/libs/hev-socks5-tunnel.aar
