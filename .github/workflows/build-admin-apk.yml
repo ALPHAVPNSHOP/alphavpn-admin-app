@@ -6,6 +6,11 @@ on:
     paths:
       - 'admin_app/**'
       - '.github/workflows/build-admin-apk.yml'
+  pull_request:
+    branches: [admin/android-app]
+    paths:
+      - 'admin_app/**'
+      - '.github/workflows/build-admin-apk.yml'
   workflow_dispatch:
 
 permissions:
