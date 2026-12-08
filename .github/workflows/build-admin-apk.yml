@@ -1,0 +1,40 @@
+name: Build AlphaVPN Admin APK
+
+on:
+  push:
+    branches: [admin/android-app]
+    paths:
+      - 'admin_app/**'
+      - '.github/workflows/build-admin-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: admin_app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Generate Android host project
+        run: flutter create --platforms=android --org ru.alphavpn --project-name alphavpn_admin .
+      - name: Resolve packages
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+      - name: Build debug APK
+        run: flutter build apk --debug --dart-define=ALPHA_ADMIN_API_BASE_URL=https://alphavpnshop.ru
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlphaVPN-Admin-debug-apk
+          path: admin_app/build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
