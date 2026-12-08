@@ -381,11 +381,18 @@ class _LoginScreenState extends State<LoginScreen> {
                     width: 76,
                     height: 76,
                     decoration: BoxDecoration(
-                      color: _accent.withValues(alpha: .12),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [_accent, Color(0xFF75A7FF)],
+                      ),
                       borderRadius: BorderRadius.circular(24),
-                      border: Border.all(color: _accent.withValues(alpha: .35)),
+                      border: Border.all(color: Colors.white.withValues(alpha: .2)),
+                      boxShadow: [
+                        BoxShadow(color: _accent.withValues(alpha: .2), blurRadius: 28, offset: const Offset(0, 10)),
+                      ],
                     ),
-                    child: const Icon(Icons.shield_moon, color: _accent, size: 38),
+                    child: const Icon(Icons.shield_rounded, color: Color(0xFF07130F), size: 40),
                   ),
                   const SizedBox(height: 28),
                   const Text('ALPHA VPN', style: TextStyle(
