@@ -110,6 +110,32 @@ class AdminApi {
     return body;
   }
 
+  Future<dynamic> patchData(String path, Map<String, dynamic> payload) async {
+    final response = await http.patch(
+      _uri(path),
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode(payload),
+    ).timeout(const Duration(seconds: 15));
+    dynamic body;
+    try {
+      body = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    } catch (_) {
+      body = <String, dynamic>{};
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = body is Map ? body['detail']?.toString() : null;
+      throw AdminApiException(
+        detail ?? 'Ошибка API: HTTP ${response.statusCode}',
+        statusCode: response.statusCode,
+      );
+    }
+    return body;
+  }
+
   Future<Map<String, dynamic>> get(String path) async {
     final body = await getData(path);
     if (body is Map<String, dynamic>) return body;
@@ -634,16 +660,6 @@ class _OverviewPageState extends State<OverviewPage> {
               );
             }),
           ],
-          const SizedBox(height: 20),
-          const Text('Быстрый доступ',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 12),
-          const Wrap(spacing: 10, runSpacing: 10, children: [
-            _QuickAction(icon: Icons.person_search, label: 'Найти пользователя'),
-            _QuickAction(icon: Icons.receipt_long, label: 'Проверить платежи'),
-            _QuickAction(icon: Icons.support_agent, label: 'Открыть обращения'),
-            _QuickAction(icon: Icons.campaign, label: 'Новое уведомление'),
-          ]),
         ],
       ),
     );
@@ -676,21 +692,6 @@ class _StatCard extends StatelessWidget {
   }
 }
 
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({required this.icon, required this.label});
-  final IconData icon;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Chip(
-    avatar: Icon(icon, size: 18, color: _accent),
-    label: Text(label),
-    backgroundColor: _panel2,
-    side: BorderSide.none,
-    padding: const EdgeInsets.all(8),
-  );
-}
-
 class _StatusPage extends StatefulWidget {
   const _StatusPage({required this.section, required this.token, super.key});
   final AdminSection section;
@@ -703,6 +704,8 @@ class _StatusPageState extends State<_StatusPage> {
   bool _loading = true;
   String? _error;
   Map<String, dynamic> _data = {};
+  final Map<String, TextEditingController> _settingControllers = {};
+  final Set<String> _savingSettings = {};
 
   String get _endpoint => switch (widget.section.keyName) {
     'servers' => '/api/admin/mobile/servers',
@@ -713,15 +716,93 @@ class _StatusPageState extends State<_StatusPage> {
   @override
   void initState() { super.initState(); _load(); }
 
+  @override
+  void dispose() {
+    for (final controller in _settingControllers.values) {
+      controller.dispose();
+    }
+    super.dispose();
+  }
+
   Future<void> _load() async {
     setState(() { _loading = true; _error = null; });
     try {
       final result = await AdminApi(widget.token).get(_endpoint);
-      if (mounted) setState(() => _data = result);
+      if (mounted) {
+        final nextControllers = <String, TextEditingController>{};
+        final rawEditable = result['editable'];
+        if (rawEditable is List) {
+          for (final raw in rawEditable.whereType<Map>()) {
+            final item = Map<String, dynamic>.from(raw);
+            final key = item['key']?.toString() ?? '';
+            if (key.isEmpty || item['type'] != 'int') continue;
+            final current = item['value'] ?? item['default'] ?? '';
+            nextControllers[key] = TextEditingController(text: current.toString());
+          }
+        }
+        setState(() {
+          for (final controller in _settingControllers.values) {
+            controller.dispose();
+          }
+          _settingControllers
+            ..clear()
+            ..addAll(nextControllers);
+          _data = result;
+        });
+      }
     } catch (e) {
       if (mounted) { setState(() => _error = e.toString()); }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _saveSetting(Map<String, dynamic> item) async {
+    final key = item['key']?.toString() ?? '';
+    final controller = _settingControllers[key];
+    final value = int.tryParse(controller?.text.trim() ?? '');
+    final min = (item['min'] as num?)?.toInt();
+    final max = (item['max'] as num?)?.toInt();
+    if (key.isEmpty || controller == null || value == null ||
+        min == null || max == null || value < min || value > max) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Введите целое число в диапазоне ${min ?? "?"}–${max ?? "?"}'),
+      ));
+      return;
+    }
+    setState(() => _savingSettings.add(key));
+    try {
+      final result = await AdminApi(widget.token).patchData(
+        '/api/admin/mobile/settings',
+        {'values': {key: value}},
+      );
+      final updated = result is Map ? result['editable'] : null;
+      if (updated is List && mounted) {
+        Map<String, dynamic>? saved;
+        for (final raw in updated.whereType<Map>()) {
+          final candidate = Map<String, dynamic>.from(raw);
+          if (candidate['key']?.toString() == key) {
+            saved = candidate;
+            break;
+          }
+        }
+        setState(() {
+          _data = {..._data, 'editable': updated};
+          final actual = saved?['value'];
+          if (actual != null) _settingControllers[key]?.text = actual.toString();
+        });
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Настройка «${item['label'] ?? key}» сохранена')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } finally {
+      if (mounted) setState(() => _savingSettings.remove(key));
     }
   }
 
@@ -739,7 +820,11 @@ class _StatusPageState extends State<_StatusPage> {
 
   @override
   Widget build(BuildContext context) {
-    final entries = _data.entries.where((e) => !{'ok', 'status'}.contains(e.key)).toList();
+    final entries = _data.entries
+        .where((e) => !{'ok', 'status', 'editable'}.contains(e.key)).toList();
+    final editable = _data['editable'] is List
+        ? (_data['editable'] as List).whereType<Map>().toList()
+        : <Map>[];
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -755,8 +840,8 @@ class _StatusPageState extends State<_StatusPage> {
           const SizedBox(height: 8),
           Text(switch (widget.section.keyName) {
             'servers' => 'Состояние backend, базы данных и локальных ресурсов. Без внешних сетевых проверок.',
-            'notifications' => 'Фактическое состояние каналов доставки. Push не заявляется, если он не реализован.',
-            _ => 'Безопасные статусы интеграций. Секреты и токены не отображаются.',
+            'notifications' => 'Фактическое состояние каналов доставки. Push-доставка не подключена.',
+            _ => 'Статусы интеграций и редактируемые числовые параметры. Секреты и токены не отображаются.',
           }, style: const TextStyle(color: _muted)),
           if (_loading) const LinearProgressIndicator(),
           if (_error != null) Card(
@@ -775,6 +860,52 @@ class _StatusPageState extends State<_StatusPage> {
                 color: entry.value == true ? _accent : _muted),
             ),
           )),
+          if (widget.section.keyName == 'settings' && editable.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('Редактируемые параметры',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            ...editable.map((raw) {
+              final item = Map<String, dynamic>.from(raw);
+              final key = item['key']?.toString() ?? '';
+              final controller = _settingControllers[key];
+              final min = item['min'] ?? '—';
+              final max = item['max'] ?? '—';
+              return Card(
+                color: _panel,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(item['label']?.toString() ?? _pretty(key),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 4),
+                    Text('Допустимый диапазон: $min–$max',
+                      style: const TextStyle(color: _muted, fontSize: 12)),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: controller,
+                      enabled: controller != null && !_savingSettings.contains(key),
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(labelText: 'Значение'),
+                    ),
+                    const SizedBox(height: 10),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton.icon(
+                        onPressed: controller == null || _savingSettings.contains(key)
+                            ? null : () => _saveSetting(item),
+                        icon: _savingSettings.contains(key)
+                            ? const SizedBox(width: 16, height: 16,
+                                child: CircularProgressIndicator(strokeWidth: 2))
+                            : const Icon(Icons.save_outlined),
+                        label: const Text('Сохранить'),
+                      ),
+                    ),
+                  ]),
+                ),
+              );
+            }),
+          ],
         ],
       ),
     );
@@ -1083,7 +1214,8 @@ class _ModulePageState extends State<_ModulePage> {
   String _subtitle(Map<String, dynamic> row) {
     switch (widget.section.keyName) {
       case 'users':
-        return 'Заказов: ${_value(row, 'orders_count', '0')} · '
+        final blocked = row['blocked'] == 1 || row['blocked'] == true;
+        return '${blocked ? 'ЗАБЛОКИРОВАН · ' : ''}Заказов: ${_value(row, 'orders_count', '0')} · '
             '${row['email_verified'] == 1 ? 'Email подтверждён' : 'Email не подтверждён'}';
       case 'subscriptions':
         return '${_value(row, 'email')} · ${_value(row, 'status')} · До: ${_value(row, 'expires_at')}';
@@ -1110,6 +1242,7 @@ class _ModulePageState extends State<_ModulePage> {
       try {
         final data = await api.get('/api/admin/mobile/users/$id');
         final user = data['user'] is Map ? Map<String, dynamic>.from(data['user']) : row;
+        final isBlocked = user['blocked'] == 1 || user['blocked'] == true;
         if (!mounted) return;
         await showDialog<void>(
           context: context,
@@ -1121,13 +1254,23 @@ class _ModulePageState extends State<_ModulePage> {
               children: [
                 Text('ID: $id'),
                 Text('Email: ${user['email_verified'] == 1 ? 'подтверждён' : 'не подтверждён'}'),
+                Text('Статус доступа: ${isBlocked ? 'ЗАБЛОКИРОВАН' : 'Активен'}'),
+                if (isBlocked) Text('Причина блокировки: ${user['blocked_reason'] ?? '—'}'),
                 Text('Регистрация: ${user['created_at'] ?? '—'}'),
+                Text('Активные сессии: ${data['active_sessions'] ?? 0}'),
                 const SizedBox(height: 12),
                 Text('Заказов: ${(data['orders'] is List) ? (data['orders'] as List).length : 0}'),
               ],
             )),
             actions: [
               TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть')),
+              FilledButton.tonalIcon(
+                onPressed: () => _setUserBlocked(
+                  dialogContext: dialogContext, id: id, currentlyBlocked: isBlocked,
+                ),
+                icon: Icon(isBlocked ? Icons.lock_open : Icons.block),
+                label: Text(isBlocked ? 'Разблокировать' : 'Заблокировать'),
+              ),
               if (user['email_verified'] != 1)
                 FilledButton.tonal(onPressed: () async {
                   try {
@@ -1179,6 +1322,75 @@ class _ModulePageState extends State<_ModulePage> {
         content: Text('Статус: ${row['status'] ?? '—'}\nСумма: ${row['amount'] ?? '—'} ₽\nEmail: ${row['email'] ?? '—'}\nПровайдер: ${row['payment_provider'] ?? '—'}\nСоздан: ${row['created_at'] ?? '—'}\nОплачен: ${row['paid_at'] ?? '—'}'),
         actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть'))],
       ));
+    }
+  }
+
+  Future<void> _setUserBlocked({
+    required BuildContext dialogContext,
+    required String id,
+    required bool currentlyBlocked,
+  }) async {
+    String? reason;
+    if (currentlyBlocked) {
+      final confirmed = await showDialog<bool>(
+        context: dialogContext,
+        builder: (c) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Разблокировать клиента?'),
+          content: const Text('Клиент снова сможет входить в аккаунт.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Отмена')),
+            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Разблокировать')),
+          ],
+        ),
+      );
+      if (confirmed != true) return;
+    } else {
+      final controller = TextEditingController();
+      reason = await showDialog<String>(
+        context: dialogContext,
+        builder: (c) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Заблокировать клиента?'),
+          content: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Все активные сессии клиента будут завершены.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: controller,
+              maxLength: 200,
+              maxLines: 2,
+              decoration: const InputDecoration(labelText: 'Причина (необязательно)'),
+            ),
+          ]),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Отмена')),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, controller.text.trim()),
+              child: const Text('Заблокировать'),
+            ),
+          ],
+        ),
+      );
+      controller.dispose();
+      if (reason == null) return;
+    }
+
+    try {
+      final endpoint = currentlyBlocked ? 'unblock' : 'block';
+      await AdminApi(widget.token).postData(
+        '/api/admin/mobile/users/$id/$endpoint',
+        currentlyBlocked ? <String, dynamic>{} : <String, dynamic>{'reason': reason},
+      );
+      if (dialogContext.mounted) Navigator.pop(dialogContext);
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(currentlyBlocked
+              ? 'Клиент разблокирован' : 'Клиент заблокирован, активные сессии завершены'),
+        ));
+      }
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
     }
   }
 
