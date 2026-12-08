@@ -29,23 +29,73 @@ class AlphaAdminApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
+        useMaterial3: true,
         scaffoldBackgroundColor: _bg,
         colorScheme: const ColorScheme.dark(
           primary: _accent,
+          secondary: Color(0xFF8A7CFF),
           surface: _panel,
+          surfaceContainerHighest: _panel2,
           error: Color(0xFFFF7185),
         ),
-        useMaterial3: true,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: _bg,
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          centerTitle: false,
+          titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+        ),
+        cardTheme: CardThemeData(
+          color: _panel,
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: Colors.white.withValues(alpha: .065)),
+          ),
+        ),
+        dividerTheme: DividerThemeData(color: Colors.white.withValues(alpha: .08), thickness: 1),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: _panel,
+          indicatorColor: _accent.withValues(alpha: .15),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(
+            color: states.contains(WidgetState.selected) ? _accent : _muted,
+            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
+            fontSize: 11,
+          )),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: _accent,
+            foregroundColor: const Color(0xFF06130F),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            textStyle: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            side: BorderSide(color: Colors.white.withValues(alpha: .14)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          ),
+        ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: _panel2,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
             borderSide: BorderSide(color: Colors.white.withValues(alpha: .07)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(16),
+            borderSide: const BorderSide(color: _accent, width: 1.2),
           ),
         ),
       ),
@@ -1376,49 +1426,61 @@ class _ModulePageState extends State<_ModulePage> {
               ],
             )),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть')),
-              FilledButton.tonalIcon(
-                onPressed: () => _setUserBlocked(
-                  dialogContext: dialogContext, id: id, currentlyBlocked: isBlocked,
-                ),
-                icon: Icon(isBlocked ? Icons.lock_open : Icons.block),
-                label: Text(isBlocked ? 'Разблокировать' : 'Заблокировать'),
-              ),
-              if (user['email_verified'] != 1)
-                FilledButton.tonal(onPressed: () async {
-                  try {
-                    await api.postData('/api/admin/mobile/users/$id/verify', {});
-                    if (dialogContext.mounted) Navigator.pop(dialogContext);
-                    await _load();
-                  } catch (e) {
-                    if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text(e.toString())));
-                  }
-                }, child: const Text('Подтвердить email')),
-              FilledButton(onPressed: () async {
-                final controller = TextEditingController();
-                final password = await showDialog<String>(
-                  context: dialogContext,
-                  builder: (c) => AlertDialog(
-                    backgroundColor: _panel,
-                    title: const Text('Новый пароль клиента'),
-                    content: TextField(controller: controller, obscureText: true,
-                      decoration: const InputDecoration(labelText: 'Новый пароль (10–128 символов)')),
-                    actions: [
-                      TextButton(onPressed: () => Navigator.pop(c), child: const Text('Отмена')),
-                      FilledButton(onPressed: () => Navigator.pop(c, controller.text), child: const Text('Изменить')),
-                    ],
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть')),
+                  FilledButton.tonalIcon(
+                    onPressed: () => _setUserBlocked(
+                      dialogContext: dialogContext, id: id, currentlyBlocked: isBlocked,
+                    ),
+                    icon: Icon(isBlocked ? Icons.lock_open : Icons.block),
+                    label: Text(isBlocked ? 'Разблокировать' : 'Заблокировать'),
                   ),
-                );
-                controller.dispose();
-                if (password == null || password.isEmpty) return;
-                try {
-                  await api.postData('/api/admin/mobile/users/$id/password', {'new_password': password});
-                  if (dialogContext.mounted) Navigator.pop(dialogContext);
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Пароль изменён, сессии клиента завершены')));
-                } catch (e) {
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
-                }
-              }, child: const Text('Сменить пароль')),
+                  if (user['email_verified'] != 1)
+                    FilledButton.tonal(onPressed: () async {
+                      try {
+                        await api.postData('/api/admin/mobile/users/$id/verify', {});
+                        if (dialogContext.mounted) Navigator.pop(dialogContext);
+                        await _load();
+                        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Email подтверждён')));
+                      } catch (e) {
+                        if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text(e.toString())));
+                      }
+                    }, child: const Text('Подтвердить email')),
+                  FilledButton(onPressed: () async {
+                    final controller = TextEditingController();
+                    final password = await showDialog<String>(
+                      context: dialogContext,
+                      builder: (c) => AlertDialog(
+                        backgroundColor: _panel,
+                        title: const Text('Новый пароль клиента'),
+                        content: TextField(controller: controller, obscureText: true,
+                          decoration: const InputDecoration(labelText: 'Новый пароль (10–128 символов)')),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Отмена')),
+                          FilledButton(onPressed: () => Navigator.pop(c, controller.text), child: const Text('Изменить')),
+                        ],
+                      ),
+                    );
+                    controller.dispose();
+                    if (password == null || password.isEmpty) return;
+                    if (password.length < 10 || password.length > 128) {
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Пароль должен содержать 10–128 символов')));
+                      return;
+                    }
+                    try {
+                      await api.postData('/api/admin/mobile/users/$id/password', {'new_password': password});
+                      if (dialogContext.mounted) Navigator.pop(dialogContext);
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Пароль изменён, сессии клиента завершены')));
+                    } catch (e) {
+                      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                    }
+                  }, child: const Text('Сменить пароль')),
+                ],
+              ),
             ],
           ),
         );
@@ -1619,56 +1681,63 @@ class _ModulePageState extends State<_ModulePage> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть')),
-        TextButton(onPressed: () async {
-          final days = await ask('Продлить подписку', 'Количество дней (1–3650)');
-          final n = int.tryParse(days ?? '');
-          if (n != null && n >= 1 && n <= 3650) await run('extend', {'days': n}, 'Подписка продлена');
-        }, child: const Text('Продлить')),
-        TextButton(onPressed: () async {
-          final devices = await ask('Лимит устройств', 'Количество (1–100)');
-          final n = int.tryParse(devices ?? '');
-          if (n != null && n >= 1 && n <= 100) await run('limits', {'devices': n}, 'Лимит устройств обновлён');
-        }, child: const Text('Лимит устройств')),
-        TextButton(onPressed: () async {
-          final traffic = await ask('Лимит трафика', 'ГБ (1–100000)');
-          final n = int.tryParse(traffic ?? '');
-          if (n != null && n >= 1 && n <= 100000) {
-            await run('limits', {'traffic_gb': n}, 'Лимит трафика обновлён');
-          }
-        }, child: const Text('Лимит трафика')),
-        TextButton(onPressed: () async {
-          final status = await showDialog<String>(context: c, builder: (sc) => AlertDialog(
-            backgroundColor: _panel, title: const Text('Статус подписки'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(sc, 'ACTIVE'), child: const Text('Активировать')),
-              TextButton(onPressed: () => Navigator.pop(sc, 'DISABLED'), child: const Text('Отключить')),
-            ],
-          ));
-          if (status != null) await run('status', {'status': status}, 'Статус подписки обновлён');
-        }, child: const Text('Статус')),
-        TextButton(onPressed: () async {
-          final ok = await showDialog<bool>(context: c, builder: (sc) => AlertDialog(
-            backgroundColor: _panel, title: const Text('Сбросить трафик?'),
-            content: const Text('Счётчик трафика подписки будет сброшен в Remnawave.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(sc, false), child: const Text('Отмена')),
-              FilledButton(onPressed: () => Navigator.pop(sc, true), child: const Text('Сбросить')),
-            ],
-          ));
-          if (ok == true) await run('reset-traffic', {}, 'Трафик сброшен');
-        }, child: const Text('Сброс трафика')),
-        TextButton(onPressed: () async {
-          final ok = await showDialog<bool>(context: c, builder: (sc) => AlertDialog(
-            backgroundColor: _panel, title: const Text('Отозвать подписку?'),
-            content: const Text('Доступ пользователя будет отозван в Remnawave.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(sc, false), child: const Text('Отмена')),
-              FilledButton(onPressed: () => Navigator.pop(sc, true), child: const Text('Отозвать')),
-            ],
-          ));
-          if (ok == true) await run('revoke', {}, 'Подписка отозвана');
-        }, child: const Text('Отозвать')),
+        Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть')),
+            FilledButton(onPressed: () async {
+              final days = await ask('Продлить подписку', 'Количество дней (1–3650)');
+              final n = int.tryParse(days ?? '');
+              if (n != null && n >= 1 && n <= 3650) await run('extend', {'days': n}, 'Подписка продлена');
+            }, child: const Text('Продлить')),
+            OutlinedButton(onPressed: () async {
+              final devices = await ask('Лимит устройств', 'Количество (1–100)');
+              final n = int.tryParse(devices ?? '');
+              if (n != null && n >= 1 && n <= 100) await run('limits', {'devices': n}, 'Лимит устройств обновлён');
+            }, child: const Text('Устройства')),
+            OutlinedButton(onPressed: () async {
+              final traffic = await ask('Лимит трафика', 'ГБ (1–100000)');
+              final n = int.tryParse(traffic ?? '');
+              if (n != null && n >= 1 && n <= 100000) {
+                await run('limits', {'traffic_gb': n}, 'Лимит трафика обновлён');
+              }
+            }, child: const Text('Трафик')),
+            OutlinedButton(onPressed: () async {
+              final status = await showDialog<String>(context: c, builder: (sc) => AlertDialog(
+                backgroundColor: _panel, title: const Text('Статус подписки'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(sc, 'ACTIVE'), child: const Text('Активировать')),
+                  TextButton(onPressed: () => Navigator.pop(sc, 'DISABLED'), child: const Text('Отключить')),
+                ],
+              ));
+              if (status != null) await run('status', {'status': status}, 'Статус подписки обновлён');
+            }, child: const Text('Статус')),
+            OutlinedButton(onPressed: () async {
+              final ok = await showDialog<bool>(context: c, builder: (sc) => AlertDialog(
+                backgroundColor: _panel, title: const Text('Сбросить трафик?'),
+                content: const Text('Счётчик трафика подписки будет сброшен в Remnawave.'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(sc, false), child: const Text('Отмена')),
+                  FilledButton(onPressed: () => Navigator.pop(sc, true), child: const Text('Сбросить')),
+                ],
+              ));
+              if (ok == true) await run('reset-traffic', {}, 'Трафик сброшен');
+            }, child: const Text('Сброс трафика')),
+            FilledButton.tonal(onPressed: () async {
+              final ok = await showDialog<bool>(context: c, builder: (sc) => AlertDialog(
+                backgroundColor: _panel, title: const Text('Отозвать подписку?'),
+                content: const Text('Доступ пользователя будет отозван в Remnawave.'),
+                actions: [
+                  TextButton(onPressed: () => Navigator.pop(sc, false), child: const Text('Отмена')),
+                  FilledButton(onPressed: () => Navigator.pop(sc, true), child: const Text('Отозвать')),
+                ],
+              ));
+              if (ok == true) await run('revoke', {}, 'Подписка отозвана');
+            }, child: const Text('Отозвать')),
+          ],
+        ),
       ],
     ));
   }
