@@ -42,7 +42,7 @@ jobs:
       - name: Test
         run: flutter test
       - name: Build debug APK
-        run: flutter build apk --debug --dart-define=ALPHA_ADMIN_API_BASE_URL=https://alphavpnshop.ru
+        run: flutter build apk --debug --target-platform android-arm64 --dart-define=ALPHA_ADMIN_API_BASE_URL=https://alphavpnshop.ru
       - uses: actions/upload-artifact@v4
         with:
           name: AlphaVPN-Admin-debug-apk
