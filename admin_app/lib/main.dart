@@ -389,15 +389,15 @@ class AdminHome extends StatefulWidget {
 class _AdminHomeState extends State<AdminHome> {
   int _index = 0;
   static const _sections = [
-    _Section('Обзор', Icons.grid_view_rounded, 'overview'),
-    _Section('Пользователи', Icons.people_alt_outlined, 'users'),
-    _Section('Подписки', Icons.card_membership_outlined, 'subscriptions'),
-    _Section('Платежи', Icons.payments_outlined, 'payments'),
-    _Section('VPN-серверы', Icons.dns_outlined, 'servers'),
-    _Section('Поддержка', Icons.support_agent, 'support'),
-    _Section('Уведомления', Icons.notifications_none, 'notifications'),
-    _Section('Журнал действий', Icons.receipt_long_outlined, 'audit'),
-    _Section('Настройки приложения', Icons.tune, 'settings'),
+    AdminSection('Обзор', Icons.grid_view_rounded, 'overview'),
+    AdminSection('Пользователи', Icons.people_alt_outlined, 'users'),
+    AdminSection('Подписки', Icons.card_membership_outlined, 'subscriptions'),
+    AdminSection('Платежи', Icons.payments_outlined, 'payments'),
+    AdminSection('VPN-серверы', Icons.dns_outlined, 'servers'),
+    AdminSection('Поддержка', Icons.support_agent, 'support'),
+    AdminSection('Уведомления', Icons.notifications_none, 'notifications'),
+    AdminSection('Журнал действий', Icons.receipt_long_outlined, 'audit'),
+    AdminSection('Настройки приложения', Icons.tune, 'settings'),
   ];
 
   int get _mobileSelectedIndex {
@@ -502,8 +502,8 @@ class _AdminHomeState extends State<AdminHome> {
   }
 }
 
-class _Section {
-  const _Section(this.title, this.icon, this.keyName);
+class AdminSection {
+  const AdminSection(this.title, this.icon, this.keyName);
   final String title;
   final IconData icon;
   final String keyName;
@@ -693,7 +693,7 @@ class _QuickAction extends StatelessWidget {
 
 class _StatusPage extends StatefulWidget {
   const _StatusPage({required this.section, required this.token, super.key});
-  final _Section section;
+  final AdminSection section;
   final String token;
   @override
   State<_StatusPage> createState() => _StatusPageState();
@@ -805,9 +805,11 @@ class _SupportPageState extends State<SupportPage> {
     try {
       final result = await AdminApi(widget.token).get(_listPath);
       final raw = result['items'];
-      if (mounted) setState(() => _tickets = raw is List
-          ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
-          : []);
+      if (mounted) {
+        setState(() => _tickets = raw is List
+            ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+            : []);
+      }
     } catch (e) {
       if (mounted) { setState(() => _error = e.toString()); }
     } finally {
@@ -894,11 +896,13 @@ class _TicketDetailState extends State<_TicketDetail> {
     try {
       final data = await AdminApi(widget.token).get(_path);
       final raw = data['messages'];
-      if (mounted) setState(() {
-        _ticket = data['ticket'] is Map ? Map<String, dynamic>.from(data['ticket']) : {};
-        _messages = raw is List ? raw.whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e)).toList() : [];
-      });
+      if (mounted) {
+        setState(() {
+          _ticket = data['ticket'] is Map ? Map<String, dynamic>.from(data['ticket']) : {};
+          _messages = raw is List ? raw.whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e)).toList() : [];
+        });
+      }
     } catch (e) { if (mounted) { setState(() => _error = e.toString()); } }
     finally { if (mounted) setState(() => _loading = false); }
   }
@@ -983,7 +987,7 @@ class _TicketDetailState extends State<_TicketDetail> {
 
 class _ModulePage extends StatefulWidget {
   const _ModulePage({required this.section, required this.token, super.key});
-  final _Section section;
+  final AdminSection section;
   final String token;
 
   @override
