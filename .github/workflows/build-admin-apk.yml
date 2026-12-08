@@ -30,6 +30,11 @@ jobs:
           cache: true
       - name: Generate Android host project
         run: flutter create --platforms=android --org ru.alphavpn --project-name alphavpn_admin .
+      - name: Reuse stable debug signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          cp ../ci/debug.keystore "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
       - name: Resolve packages
         run: flutter pub get
       - name: Analyze
