@@ -1,54 +1,42 @@
 # AlphaVPN Admin (Android)
 
-A standalone Flutter Android application for AlphaVPN administrators.
+Отдельное Flutter-приложение администратора AlphaVPN.
 
-## Isolation and safety
+## Изоляция
 
-- Separate application ID: `ru.alphavpn.admin`.
-- Separate Flutter project in `admin_app/`.
-- Does not replace, modify, or share the VPN client's application ID or VPN runtime.
-- CI builds only this directory and uploads a debug APK artifact.
-- No production API credentials or administrator passwords are stored in the repository.
+- Отдельный Android application ID: `ru.alphavpn.admin`.
+- Проект находится в `admin_app/` и не заменяет клиент AlphaVPN.
+- Стабильное VPN-приложение, его package ID, VPN-ядро и авторизация не затрагиваются.
+- APK собирается отдельным GitHub Actions workflow.
+- Пароли, API-токены и production-секреты не хранятся в репозитории.
 
-## Current implementation stage
+## Подключённые разделы
 
-This first stage establishes the independent Android app, dark admin UI, login flow, secure token storage, navigation and typed API boundary. The production admin API must be implemented and verified before live management actions are enabled. Until then, the app must not display fabricated production metrics or pretend that management actions succeeded.
+1. **Обзор:** реальные счётчики клиентов, заказов, оплаты и последние заказы.
+2. **Клиенты:** поиск, карточка клиента, подтверждение email, смена пароля, блокировка и разблокировка. Блокировка завершает активные сессии; действие подтверждается в интерфейсе.
+3. **Подписки:** список, продление, лимиты устройств и трафика, статус, сброс трафика и отзыв через Remnawave с подтверждением опасных действий.
+4. **Платежи:** поиск, история и детали; изменение статуса или суммы из приложения не предусмотрено.
+5. **VPN-серверы:** фактические показатели backend, БД и локальных ресурсов. Перезапуск и опасные серверные операции не предоставляются.
+6. **Поддержка:** фильтры, просмотр переписки, ответы и закрытие обращений.
+7. **Уведомления:** отображение статуса настроенных каналов. Внешняя отправка и push не заявляются и не выполняются.
+8. **Журнал действий:** просмотр аудита административных действий.
+9. **Настройки:** статусы интеграций без раскрытия секретов и редактирование только числовых параметров, которые сервер возвращает в белом списке `editable` с диапазонами min/max.
 
-## Planned modules
+## API
 
-1. Overview and service health
-2. User accounts and devices
-3. Subscriptions and orders
-4. Payments
-5. VPN nodes / Remnawave
-6. Support tickets and conversations
-7. Push/in-app notifications
-8. App versions and announcements
-9. Audit log and protected operations
+Production base URL по умолчанию: `https://alphavpnshop.ru`. Для тестовой сборки можно задать `--dart-define=ALPHA_ADMIN_API_BASE_URL=...`.
 
-## API contract (to be implemented and security-reviewed)
+Используются маршруты `/api/admin/mobile/*`. Авторизация — Bearer token в защищённом хранилище Android. Все административные операции проверяются сервером и журналируются согласно backend API. Платёжные данные доступны только для чтения.
 
-Base URL defaults to `https://alphavpnshop.ru` and can be overridden at build time with `--dart-define=ALPHA_ADMIN_API_BASE_URL=...`.
+## Сборка и проверки
 
-The mobile admin API is intentionally namespaced separately from customer endpoints. Proposed routes:
-- `POST /api/admin/mobile/auth/login`
-- `GET /api/admin/mobile/overview`
-- `GET /api/admin/mobile/users`
-- `GET /api/admin/mobile/subscriptions`
-- `GET /api/admin/mobile/payments`
-- `GET /api/admin/mobile/servers`
-- `GET /api/admin/mobile/support/tickets`
-- `GET /api/admin/mobile/notifications`
-- `GET /api/admin/mobile/audit`
+Из каталога `admin_app`:
 
-These routes are a contract proposal, not a claim that they already exist. Server-side role checks, short-lived access tokens, refresh/revocation, rate limits, audit records, and explicit confirmation for destructive actions are required before production use.
-
-## Build
-
-From this directory:
 ```sh
 flutter pub get
 flutter analyze
 flutter test
-flutter build apk --debug
+flutter build apk --debug --dart-define=ALPHA_ADMIN_API_BASE_URL=https://alphavpnshop.ru
 ```
+
+GitHub Actions автоматически выполняет analyze, widget tests и debug APK build при изменениях в этой папке.
