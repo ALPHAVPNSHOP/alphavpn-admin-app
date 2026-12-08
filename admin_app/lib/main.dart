@@ -1101,6 +1101,171 @@ class _ModulePageState extends State<_ModulePage> {
     return null;
   }
 
+  Future<void> _openRecord(Map<String, dynamic> row) async {
+    final api = AdminApi(widget.token);
+    final kind = widget.section.keyName;
+    final id = row['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    if (kind == 'users') {
+      try {
+        final data = await api.get('/api/admin/mobile/users/$id');
+        final user = data['user'] is Map ? Map<String, dynamic>.from(data['user']) : row;
+        if (!mounted) return;
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            backgroundColor: _panel,
+            title: Text(user['email']?.toString() ?? 'Клиент #$id'),
+            content: SizedBox(width: 440, child: Column(
+              mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('ID: $id'),
+                Text('Email: ${user['email_verified'] == 1 ? 'подтверждён' : 'не подтверждён'}'),
+                Text('Регистрация: ${user['created_at'] ?? '—'}'),
+                const SizedBox(height: 12),
+                Text('Заказов: ${(data['orders'] is List) ? (data['orders'] as List).length : 0}'),
+              ],
+            )),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть')),
+              if (user['email_verified'] != 1)
+                FilledButton.tonal(onPressed: () async {
+                  try {
+                    await api.postData('/api/admin/mobile/users/$id/verify', {});
+                    if (dialogContext.mounted) Navigator.pop(dialogContext);
+                    await _load();
+                  } catch (e) {
+                    if (dialogContext.mounted) ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text(e.toString())));
+                  }
+                }, child: const Text('Подтвердить email')),
+              FilledButton(onPressed: () async {
+                final controller = TextEditingController();
+                final password = await showDialog<String>(
+                  context: dialogContext,
+                  builder: (c) => AlertDialog(
+                    backgroundColor: _panel,
+                    title: const Text('Новый пароль клиента'),
+                    content: TextField(controller: controller, obscureText: true,
+                      decoration: const InputDecoration(labelText: 'Новый пароль (10–128 символов)')),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(c), child: const Text('Отмена')),
+                      FilledButton(onPressed: () => Navigator.pop(c, controller.text), child: const Text('Изменить')),
+                    ],
+                  ),
+                );
+                controller.dispose();
+                if (password == null || password.isEmpty) return;
+                try {
+                  await api.postData('/api/admin/mobile/users/$id/password', {'new_password': password});
+                  if (dialogContext.mounted) Navigator.pop(dialogContext);
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Пароль изменён, сессии клиента завершены')));
+                } catch (e) {
+                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                }
+              }, child: const Text('Сменить пароль')),
+            ],
+          ),
+        );
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    } else if (kind == 'subscriptions') {
+      await _subscriptionActions(row);
+    } else if (kind == 'payments') {
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (c) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text('Заказ #$id'),
+        content: Text('Статус: ${row['status'] ?? '—'}\nСумма: ${row['amount'] ?? '—'} ₽\nEmail: ${row['email'] ?? '—'}\nПровайдер: ${row['payment_provider'] ?? '—'}\nСоздан: ${row['created_at'] ?? '—'}\nОплачен: ${row['paid_at'] ?? '—'}'),
+        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть'))],
+      ));
+    }
+  }
+
+  Future<void> _subscriptionActions(Map<String, dynamic> row) async {
+    final id = row['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    final api = AdminApi(widget.token);
+    Future<void> run(String endpoint, Map<String, dynamic> payload, String success) async {
+      try {
+        await api.postData('/api/admin/mobile/subscriptions/$id/$endpoint', payload);
+        if (mounted) {
+          Navigator.of(context).pop();
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(success)));
+        }
+        await _load();
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
+    }
+    Future<String?> ask(String title, String hint) async {
+      final controller = TextEditingController();
+      final value = await showDialog<String>(context: context, builder: (c) => AlertDialog(
+        backgroundColor: _panel,
+        title: Text(title),
+        content: TextField(controller: controller, keyboardType: TextInputType.number,
+          decoration: InputDecoration(labelText: hint)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(c, controller.text.trim()), child: const Text('Продолжить')),
+        ],
+      ));
+      controller.dispose();
+      return value;
+    }
+    if (!mounted) return;
+    await showDialog<void>(context: context, builder: (c) => AlertDialog(
+      backgroundColor: _panel,
+      title: Text(row['remnawave_username']?.toString() ?? 'Подписка #$id'),
+      content: Text('Клиент: ${row['email'] ?? '—'}\nСтатус заказа: ${row['status'] ?? '—'}\nИстекает: ${row['expires_at'] ?? '—'}'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть')),
+        TextButton(onPressed: () async {
+          final days = await ask('Продлить подписку', 'Количество дней (1–3650)');
+          final n = int.tryParse(days ?? '');
+          if (n != null && n >= 1 && n <= 3650) await run('extend', {'days': n}, 'Подписка продлена');
+        }, child: const Text('Продлить')),
+        TextButton(onPressed: () async {
+          final devices = await ask('Лимит устройств', 'Количество (1–100)');
+          final n = int.tryParse(devices ?? '');
+          if (n != null && n >= 1 && n <= 100) await run('limits', {'devices': n}, 'Лимит устройств обновлён');
+        }, child: const Text('Лимит устройств')),
+        TextButton(onPressed: () async {
+          final status = await showDialog<String>(context: c, builder: (sc) => AlertDialog(
+            backgroundColor: _panel, title: const Text('Статус подписки'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(sc, 'ACTIVE'), child: const Text('Активировать')),
+              TextButton(onPressed: () => Navigator.pop(sc, 'DISABLED'), child: const Text('Отключить')),
+            ],
+          ));
+          if (status != null) await run('status', {'status': status}, 'Статус подписки обновлён');
+        }, child: const Text('Статус')),
+        TextButton(onPressed: () async {
+          final ok = await showDialog<bool>(context: c, builder: (sc) => AlertDialog(
+            backgroundColor: _panel, title: const Text('Сбросить трафик?'),
+            content: const Text('Счётчик трафика подписки будет сброшен в Remnawave.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(sc, false), child: const Text('Отмена')),
+              FilledButton(onPressed: () => Navigator.pop(sc, true), child: const Text('Сбросить')),
+            ],
+          ));
+          if (ok == true) await run('reset-traffic', {}, 'Трафик сброшен');
+        }, child: const Text('Сброс трафика')),
+        TextButton(onPressed: () async {
+          final ok = await showDialog<bool>(context: c, builder: (sc) => AlertDialog(
+            backgroundColor: _panel, title: const Text('Отозвать подписку?'),
+            content: const Text('Доступ пользователя будет отозван в Remnawave.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(sc, false), child: const Text('Отмена')),
+              FilledButton(onPressed: () => Navigator.pop(sc, true), child: const Text('Отозвать')),
+            ],
+          ));
+          if (ok == true) await run('revoke', {}, 'Подписка отозвана');
+        }, child: const Text('Отозвать')),
+      ],
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!_hasReadApi) {
@@ -1189,18 +1354,17 @@ class _ModulePageState extends State<_ModulePage> {
           ..._records.map((row) => Card(
             color: _panel,
             child: ListTile(
+              onTap: {'users', 'subscriptions', 'payments'}.contains(widget.section.keyName)
+                  ? () => _openRecord(row) : null,
               title: Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis),
               subtitle: Text(_subtitle(row), maxLines: 2, overflow: TextOverflow.ellipsis),
-              trailing: _trailing(row) == null ? null : Text(_trailing(row)!,
-                style: const TextStyle(color: _accent, fontWeight: FontWeight.w700)),
+              trailing: _trailing(row) == null
+                  ? ({'users', 'subscriptions', 'payments'}.contains(widget.section.keyName)
+                      ? const Icon(Icons.chevron_right) : null)
+                  : Text(_trailing(row)!,
+                      style: const TextStyle(color: _accent, fontWeight: FontWeight.w700)),
             ),
           )),
-          if (!_loading && _records.isNotEmpty)
-            const Padding(
-              padding: EdgeInsets.only(top: 12),
-              child: Text('Режим просмотра: изменение данных в этом разделе отключено.',
-                textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 12)),
-            ),
         ],
       ),
     );
