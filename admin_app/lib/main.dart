@@ -1621,8 +1621,42 @@ class _ModulePageState extends State<_ModulePage> {
                 if (isBlocked) Text('Причина блокировки: ${user['blocked_reason'] ?? '—'}'),
                 Text('Регистрация: ${user['created_at'] ?? '—'}'),
                 Text('Активные сессии: ${data['active_sessions'] ?? 0}'),
-                const SizedBox(height: 12),
-                Text('Заказов: ${(data['orders'] is List) ? (data['orders'] as List).length : 0}'),
+                const SizedBox(height: 16),
+                const Divider(),
+                const SizedBox(height: 8),
+                const Text('ИСТОРИЯ ЗАКАЗОВ', style: TextStyle(
+                  color: _accent, fontSize: 10, letterSpacing: 1.4, fontWeight: FontWeight.w900,
+                )),
+                const SizedBox(height: 8),
+                if (data['orders'] is List && (data['orders'] as List).isNotEmpty)
+                  ...(data['orders'] as List).take(10).whereType<Map>().map((raw) {
+                    final order = Map<String, dynamic>.from(raw);
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 7),
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: _panel2,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(children: [
+                        const Icon(Icons.receipt_long_outlined, color: _muted, size: 18),
+                        const SizedBox(width: 9),
+                        Expanded(child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('Заказ #${order['id'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                            Text('${order['plan_id'] ?? 'Тариф'} · ${order['status'] ?? '—'}',
+                              style: const TextStyle(color: _muted, fontSize: 11)),
+                          ],
+                        )),
+                        Text('${order['amount'] ?? '—'} ₽', style: const TextStyle(
+                          color: _accent, fontWeight: FontWeight.w800,
+                        )),
+                      ]),
+                    );
+                  })
+                else
+                  const Text('Заказов пока нет', style: TextStyle(color: _muted)),
               ],
             )),
             actions: [
