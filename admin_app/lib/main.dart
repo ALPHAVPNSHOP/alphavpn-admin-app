@@ -1603,7 +1603,7 @@ class _ModulePageState extends State<_ModulePage> {
               if (liveError != null && liveError.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
-                  child: Text(liveError ?? '', style: const TextStyle(color: Color(0xFFFFB3BE))),
+                  child: Text(liveError, style: const TextStyle(color: Color(0xFFFFB3BE))),
                 ),
               if (live.isNotEmpty) ...[
                 Text('Статус: ${live['status'] ?? '—'}'),
