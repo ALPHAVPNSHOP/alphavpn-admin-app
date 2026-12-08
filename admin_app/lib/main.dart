@@ -2113,18 +2113,44 @@ class _ModulePageState extends State<_ModulePage> {
               padding: EdgeInsets.symmetric(vertical: 36),
               child: Center(child: Text('Записей пока нет')),
             ),
-          ..._records.map((row) => Card(
-            color: _panel,
-            child: ListTile(
-              onTap: {'users', 'subscriptions', 'payments'}.contains(widget.section.keyName)
-                  ? () => _openRecord(row) : null,
-              title: Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis),
-              subtitle: Text(_subtitle(row), maxLines: 2, overflow: TextOverflow.ellipsis),
-              trailing: _trailing(row) == null
-                  ? ({'users', 'subscriptions', 'payments'}.contains(widget.section.keyName)
-                      ? const Icon(Icons.chevron_right) : null)
-                  : Text(_trailing(row)!,
-                      style: const TextStyle(color: _accent, fontWeight: FontWeight.w700)),
+          ..._records.map((row) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
+                onTap: {'users', 'subscriptions', 'payments'}.contains(widget.section.keyName)
+                    ? () => _openRecord(row) : null,
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: _accent.withValues(alpha: .09),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    switch (widget.section.keyName) {
+                      'users' => Icons.person_outline_rounded,
+                      'subscriptions' => Icons.vpn_key_rounded,
+                      'payments' => Icons.receipt_long_rounded,
+                      _ => Icons.history_rounded,
+                    },
+                    color: _accent,
+                    size: 20,
+                  ),
+                ),
+                title: Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(_subtitle(row), maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: _muted, fontSize: 11, height: 1.35)),
+                ),
+                trailing: _trailing(row) == null
+                    ? ({'users', 'subscriptions', 'payments'}.contains(widget.section.keyName)
+                        ? const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _muted) : null)
+                    : Text(_trailing(row)!,
+                        style: const TextStyle(color: _accent, fontWeight: FontWeight.w800)),
+              ),
             ),
           )),
         ],
