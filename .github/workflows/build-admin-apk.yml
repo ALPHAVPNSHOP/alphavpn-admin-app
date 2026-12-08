@@ -2,7 +2,7 @@ name: Build AlphaVPN Admin APK
 
 on:
   push:
-    branches: [admin/android-app]
+    branches: [admin/android-app, admin/android-redesign-v2]
     paths:
       - 'admin_app/**'
       - '.github/workflows/build-admin-apk.yml'
