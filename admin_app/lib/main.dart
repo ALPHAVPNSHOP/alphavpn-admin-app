@@ -861,7 +861,7 @@ class _OverviewPageState extends State<OverviewPage> {
               crossAxisCount: MediaQuery.sizeOf(context).width > 900 ? 4 : 2,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
-              childAspectRatio: 1.45,
+              childAspectRatio: 1.25,
             ),
             itemBuilder: (context, i) {
               final item = cards[i];
