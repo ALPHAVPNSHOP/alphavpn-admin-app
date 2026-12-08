@@ -7,14 +7,12 @@ void main() {
   testWidgets('admin sign-in screen renders', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
-        home: LoginScreen(onLogin: (email, password) async {}),
+        home: LoginScreen(onLogin: (username, password) async {}),
       ),
     );
     expect(find.text('Панель администратора'), findsOneWidget);
     expect(find.text('Войти'), findsOneWidget);
   });
-}
-
 
   testWidgets('empty credentials are rejected locally', (tester) async {
     await tester.pumpWidget(
@@ -28,3 +26,4 @@ void main() {
     await tester.pump();
     expect(find.text('Введите логин и пароль'), findsOneWidget);
   });
+}
