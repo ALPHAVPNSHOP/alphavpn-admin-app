@@ -1231,6 +1231,13 @@ class _ModulePageState extends State<_ModulePage> {
           if (n != null && n >= 1 && n <= 100) await run('limits', {'devices': n}, 'Лимит устройств обновлён');
         }, child: const Text('Лимит устройств')),
         TextButton(onPressed: () async {
+          final traffic = await ask('Лимит трафика', 'ГБ (1–100000)');
+          final n = int.tryParse(traffic ?? '');
+          if (n != null && n >= 1 && n <= 100000) {
+            await run('limits', {'traffic_gb': n}, 'Лимит трафика обновлён');
+          }
+        }, child: const Text('Лимит трафика')),
+        TextButton(onPressed: () async {
           final status = await showDialog<String>(context: c, builder: (sc) => AlertDialog(
             backgroundColor: _panel, title: const Text('Статус подписки'),
             actions: [
