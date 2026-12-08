@@ -60,7 +60,7 @@ class AdminApi {
 
   Uri _uri(String path) => Uri.parse('$_apiBase$path');
 
-  Future<Map<String, dynamic>> get(String path) async {
+  Future<dynamic> getData(String path) async {
     final response = await http.get(
       _uri(path),
       headers: {
@@ -68,14 +68,26 @@ class AdminApi {
         if (token != null) 'Authorization': 'Bearer $token',
       },
     ).timeout(const Duration(seconds: 15));
-    final body = response.body.isEmpty ? <String, dynamic>{} :
-        jsonDecode(response.body) as Map<String, dynamic>;
+    dynamic body;
+    try {
+      body = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    } catch (_) {
+      body = <String, dynamic>{};
+    }
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = body is Map ? body['detail']?.toString() : null;
       throw AdminApiException(
-        body['detail']?.toString() ?? 'Ошибка API: HTTP ${response.statusCode}',
+        detail ?? 'Ошибка API: HTTP ${response.statusCode}',
+        statusCode: response.statusCode,
       );
     }
     return body;
+  }
+
+  Future<Map<String, dynamic>> get(String path) async {
+    final body = await getData(path);
+    if (body is Map<String, dynamic>) return body;
+    throw const AdminApiException('Сервер вернул неожиданный формат данных');
   }
 
   static Future<String> login(String username, String password) async {
@@ -98,6 +110,7 @@ class AdminApi {
       throw AdminApiException(
         body['detail']?.toString() ??
             'Административный API пока недоступен (HTTP ${response.statusCode})',
+        statusCode: response.statusCode,
       );
     }
     final token = body['access_token']?.toString();
@@ -124,14 +137,16 @@ class AdminApi {
       }
       throw AdminApiException(
         body['detail']?.toString() ?? 'Ошибка выхода: HTTP ${response.statusCode}',
+        statusCode: response.statusCode,
       );
     }
   }
 }
 
 class AdminApiException implements Exception {
-  const AdminApiException(this.message);
+  const AdminApiException(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
   @override
   String toString() => message;
 }
@@ -154,7 +169,24 @@ class _AppGateState extends State<AppGate> {
   }
 
   Future<void> _restore() async {
-    final value = await _storage.read(key: 'admin_access_token');
+    String? value;
+    try {
+      value = await _storage.read(key: 'admin_access_token');
+      if (value != null && value.isNotEmpty) {
+        try {
+          await AdminApi(value).get('/api/admin/mobile/auth/me');
+        } on AdminApiException catch (error) {
+          if (error.statusCode == 401 || error.statusCode == 403) {
+            await _storage.delete(key: 'admin_access_token');
+            value = null;
+          }
+        }
+      } else {
+        value = null;
+      }
+    } catch (_) {
+      // Keep the token during temporary network/API outages.
+    }
     if (!mounted) return;
     setState(() {
       _token = value;
@@ -342,6 +374,40 @@ class _AdminHomeState extends State<AdminHome> {
     _Section('Настройки приложения', Icons.tune, 'settings'),
   ];
 
+  int get _mobileSelectedIndex {
+    if (_index == 0) return 0;
+    if (_index == 1) return 1;
+    if (_index == 2) return 2;
+    if (_index == 4) return 3;
+    return 4;
+  }
+
+  Future<void> _showMoreSections() async {
+    const indexes = [3, 5, 6, 7, 8];
+    final selected = await showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: _panel,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text('Дополнительные разделы')),
+            ...indexes.map((index) {
+              final section = _sections[index];
+              return ListTile(
+                leading: Icon(section.icon, color: _accent),
+                title: Text(section.title),
+                onTap: () => Navigator.pop(context, index),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+    if (selected != null && mounted) setState(() => _index = selected);
+  }
+
   @override
   Widget build(BuildContext context) {
     final section = _sections[_index];
@@ -377,15 +443,22 @@ class _AdminHomeState extends State<AdminHome> {
               duration: const Duration(milliseconds: 220),
               child: _index == 0
                   ? OverviewPage(key: const ValueKey('overview'), token: widget.token)
-                  : _ModulePage(key: ValueKey(section.keyName), section: section),
+                  : _ModulePage(key: ValueKey(section.keyName), section: section, token: widget.token),
             ),
           ),
         ],
       ),
       bottomNavigationBar: MediaQuery.sizeOf(context).width < 760
           ? NavigationBar(
-              selectedIndex: _index > 4 ? 4 : _index,
-              onDestinationSelected: (v) => setState(() => _index = v),
+              selectedIndex: _mobileSelectedIndex,
+              onDestinationSelected: (value) {
+                if (value == 4) {
+                  _showMoreSections();
+                } else {
+                  const indexes = [0, 1, 2, 4];
+                  setState(() => _index = indexes[value]);
+                }
+              },
               destinations: const [
                 NavigationDestination(icon: Icon(Icons.grid_view), label: 'Обзор'),
                 NavigationDestination(icon: Icon(Icons.people), label: 'Клиенты'),
@@ -588,56 +661,224 @@ class _QuickAction extends StatelessWidget {
   );
 }
 
-class _ModulePage extends StatelessWidget {
-  const _ModulePage({required this.section, super.key});
+class _ModulePage extends StatefulWidget {
+  const _ModulePage({required this.section, required this.token, super.key});
   final _Section section;
+  final String token;
+
+  @override
+  State<_ModulePage> createState() => _ModulePageState();
+}
+
+class _ModulePageState extends State<_ModulePage> {
+  bool _loading = false;
+  String? _error;
+  List<Map<String, dynamic>> _records = [];
+  final _search = TextEditingController();
+
+  static const _readSections = {'users', 'subscriptions', 'payments', 'audit'};
+  bool get _hasReadApi => _readSections.contains(widget.section.keyName);
 
   static const _descriptions = <String, String>{
-    'users': 'Поиск клиентов, профили, устройства, блокировка и восстановление доступа.',
-    'subscriptions': 'Активные и завершённые подписки, сроки действия и ручное продление.',
-    'payments': 'Заказы, статусы оплат, возвраты и сверка платежных событий.',
-    'servers': 'Узлы Remnawave, доступность, нагрузка и управление состоянием серверов.',
-    'support': 'Очередь обращений, переписка с клиентами, приоритеты и статусы.',
-    'notifications': 'Push-уведомления, системные объявления и история отправок.',
-    'audit': 'Кто, когда и какие административные действия выполнял.',
-    'settings': 'Версии клиента, обязательное обновление, объявления и параметры сервиса.',
+    'users': 'Список клиентов из административной базы.',
+    'subscriptions': 'Подписки, связанные с пользователями Remnawave.',
+    'payments': 'Заказы и статусы оплат. Изменение платежей отключено.',
+    'servers': 'Управление VPN-узлами будет подключено отдельным безопасным API.',
+    'support': 'Обращения поддержки будут подключены отдельным API.',
+    'notifications': 'Уведомления будут подключены отдельным API.',
+    'audit': 'История административных действий.',
+    'settings': 'Настройки приложения будут подключены отдельным API.',
   };
 
   @override
+  void initState() {
+    super.initState();
+    if (_hasReadApi) _load();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  String _endpoint() {
+    final query = _search.text.trim();
+    switch (widget.section.keyName) {
+      case 'users':
+        return '/api/admin/mobile/users?limit=50&offset=0${query.isEmpty ? '' : '&q_=${Uri.encodeQueryComponent(query)}'}';
+      case 'payments':
+        return '/api/admin/mobile/orders?limit=50&offset=0${query.isEmpty ? '' : '&q_=${Uri.encodeQueryComponent(query)}'}';
+      case 'subscriptions':
+        return '/api/admin/mobile/subscriptions';
+      case 'audit':
+        return '/api/admin/mobile/audit?limit=50';
+      default:
+        return '';
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final result = await AdminApi(widget.token).getData(_endpoint());
+      final List<dynamic> rows;
+      if (result is List) {
+        rows = result;
+      } else if (result is Map && result['items'] is List) {
+        rows = result['items'] as List;
+      } else {
+        rows = const [];
+      }
+      if (mounted) {
+        setState(() => _records = rows.whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row)).toList());
+      }
+    } catch (error) {
+      if (mounted) setState(() => _error = error.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _value(Map<String, dynamic> row, String key, [String fallback = '—']) {
+    final value = row[key]?.toString();
+    return value == null || value.trim().isEmpty ? fallback : value;
+  }
+
+  String _title(Map<String, dynamic> row) {
+    switch (widget.section.keyName) {
+      case 'users': return _value(row, 'email', 'Пользователь #${_value(row, 'id')}');
+      case 'subscriptions': return _value(row, 'remnawave_username', _value(row, 'email'));
+      case 'payments': return 'Заказ #${_value(row, 'id')}';
+      case 'audit': return _value(row, 'action', 'Действие');
+      default: return '';
+    }
+  }
+
+  String _subtitle(Map<String, dynamic> row) {
+    switch (widget.section.keyName) {
+      case 'users':
+        return 'Заказов: ${_value(row, 'orders_count', '0')} · '
+            '${row['email_verified'] == 1 ? 'Email подтверждён' : 'Email не подтверждён'}';
+      case 'subscriptions':
+        return '${_value(row, 'email')} · ${_value(row, 'status')} · До: ${_value(row, 'expires_at')}';
+      case 'payments':
+        return '${_value(row, 'email')} · ${_value(row, 'status')} · ${_value(row, 'payment_provider')}';
+      case 'audit':
+        return '${_value(row, 'ts')} · ${_value(row, 'username')} · ${_value(row, 'detail', '')}';
+      default: return '';
+    }
+  }
+
+  String? _trailing(Map<String, dynamic> row) {
+    if (widget.section.keyName == 'payments') return '${_value(row, 'amount')} ₽';
+    if (widget.section.keyName == 'users') return '#${_value(row, 'id')}';
+    return null;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Row(children: [
-          Icon(section.icon, color: _accent, size: 28),
-          const SizedBox(width: 12),
-          Expanded(child: Text(section.title,
-            style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800))),
-        ]),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            color: _panel,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white.withValues(alpha: .06)),
-          ),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Icon(Icons.lock_clock, color: _accent, size: 30),
-            const SizedBox(height: 12),
-            const Text('Модуль подготовлен к подключению API',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 8),
-            Text(_descriptions[section.keyName] ?? '',
-              style: const TextStyle(color: _muted, height: 1.45)),
-            const SizedBox(height: 12),
-            const Text(
-              'Изменяющие операции будут включены только после реализации серверной проверки прав и аудита.',
-              style: TextStyle(color: _muted, fontSize: 12),
-            ),
+    if (!_hasReadApi) {
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Row(children: [
+            Icon(widget.section.icon, color: _accent, size: 28),
+            const SizedBox(width: 12),
+            Expanded(child: Text(widget.section.title,
+              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800))),
           ]),
-        ),
-      ],
+          const SizedBox(height: 16),
+          Card(
+            color: _panel,
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.lock_clock, color: _accent, size: 30),
+                const SizedBox(height: 12),
+                const Text('Модуль пока не подключён',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Text(_descriptions[widget.section.keyName] ?? '',
+                  style: const TextStyle(color: _muted, height: 1.45)),
+                const SizedBox(height: 12),
+                const Text('Изменяющие операции останутся отключёнными до реализации серверной проверки прав и аудита.',
+                  style: TextStyle(color: _muted, fontSize: 12)),
+              ]),
+            ),
+          ),
+        ],
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Row(children: [
+            Icon(widget.section.icon, color: _accent, size: 28),
+            const SizedBox(width: 12),
+            Expanded(child: Text(widget.section.title,
+              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800))),
+            IconButton(onPressed: _loading ? null : _load,
+              icon: const Icon(Icons.refresh), tooltip: 'Обновить'),
+          ]),
+          const SizedBox(height: 8),
+          Text(_descriptions[widget.section.keyName] ?? '',
+              style: const TextStyle(color: _muted)),
+          if (widget.section.keyName == 'users' || widget.section.keyName == 'payments') ...[
+            const SizedBox(height: 14),
+            TextField(
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) => _load(),
+              decoration: InputDecoration(
+                hintText: widget.section.keyName == 'users' ? 'Поиск по email' : 'Поиск по email, Telegram или ID',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: IconButton(
+                  onPressed: () { _search.clear(); _load(); },
+                  icon: const Icon(Icons.clear),
+                ),
+              ),
+            ),
+          ],
+          if (_loading) const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: LinearProgressIndicator(),
+          ),
+          if (_error != null)
+            Card(
+              color: const Color(0xFF3A202B),
+              child: ListTile(
+                title: const Text('Не удалось загрузить данные'),
+                subtitle: Text(_error!),
+                trailing: IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+              ),
+            ),
+          if (!_loading && _error == null && _records.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 36),
+              child: Center(child: Text('Записей пока нет')),
+            ),
+          ..._records.map((row) => Card(
+            color: _panel,
+            child: ListTile(
+              title: Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis),
+              subtitle: Text(_subtitle(row), maxLines: 2, overflow: TextOverflow.ellipsis),
+              trailing: _trailing(row) == null ? null : Text(_trailing(row)!,
+                style: const TextStyle(color: _accent, fontWeight: FontWeight.w700)),
+            ),
+          )),
+          if (!_loading && _records.isNotEmpty)
+            const Padding(
+              padding: EdgeInsets.only(top: 12),
+              child: Text('Режим просмотра: изменение данных в этом разделе отключено.',
+                textAlign: TextAlign.center, style: TextStyle(color: _muted, fontSize: 12)),
+            ),
+        ],
+      ),
     );
   }
 }
