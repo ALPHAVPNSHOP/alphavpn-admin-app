@@ -1494,6 +1494,8 @@ class _ModulePageState extends State<_ModulePage> {
     }
   }
 
+  bool _truthy(dynamic value) => value == true || value == 1 || value?.toString() == '1';
+
   String _value(Map<String, dynamic> row, String key, [String fallback = '—']) {
     final value = row[key]?.toString();
     return value == null || value.trim().isEmpty ? fallback : value;
@@ -1512,9 +1514,9 @@ class _ModulePageState extends State<_ModulePage> {
   String _subtitle(Map<String, dynamic> row) {
     switch (widget.section.keyName) {
       case 'users':
-        final blocked = row['blocked'] == 1 || row['blocked'] == true;
+        final blocked = _truthy(row['blocked']);
         return '${blocked ? 'ЗАБЛОКИРОВАН · ' : ''}Заказов: ${_value(row, 'orders_count', '0')} · '
-            '${row['email_verified'] == 1 ? 'Email подтверждён' : 'Email не подтверждён'}';
+            '${_truthy(row['email_verified']) ? 'Email подтверждён' : 'Email не подтверждён'}';
       case 'subscriptions':
         return '${_value(row, 'email')} · ${_value(row, 'status')} · До: ${_value(row, 'expires_at')}';
       case 'payments':
@@ -1540,18 +1542,19 @@ class _ModulePageState extends State<_ModulePage> {
       try {
         final data = await api.get('/api/admin/mobile/users/$id');
         final user = data['user'] is Map ? Map<String, dynamic>.from(data['user']) : row;
-        final isBlocked = user['blocked'] == 1 || user['blocked'] == true;
+        final isBlocked = _truthy(user['blocked']);
         if (!mounted) return;
         await showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(
+            scrollable: true,
             backgroundColor: _panel,
             title: Text(user['email']?.toString() ?? 'Клиент #$id'),
             content: SizedBox(width: 440, child: Column(
               mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('ID: $id'),
-                Text('Email: ${user['email_verified'] == 1 ? 'подтверждён' : 'не подтверждён'}'),
+                Text('Email: ${_truthy(user['email_verified']) ? 'подтверждён' : 'не подтверждён'}'),
                 Text('Статус доступа: ${isBlocked ? 'ЗАБЛОКИРОВАН' : 'Активен'}'),
                 if (isBlocked) Text('Причина блокировки: ${user['blocked_reason'] ?? '—'}'),
                 Text('Регистрация: ${user['created_at'] ?? '—'}'),
@@ -1574,7 +1577,7 @@ class _ModulePageState extends State<_ModulePage> {
                     icon: Icon(isBlocked ? Icons.lock_open : Icons.block),
                     label: Text(isBlocked ? 'Разблокировать' : 'Заблокировать'),
                   ),
-                  if (user['email_verified'] != 1)
+                  if (!_truthy(user['email_verified']))
                     FilledButton.tonal(onPressed: () async {
                       try {
                         await api.postData('/api/admin/mobile/users/$id/verify', {});
