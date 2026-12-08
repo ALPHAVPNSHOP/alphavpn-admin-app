@@ -78,11 +78,15 @@ class AdminApi {
     return body;
   }
 
-  static Future<String> login(String email, String password) async {
+  static Future<String> login(String username, String password) async {
     final response = await http.post(
       Uri.parse('$_apiBase/api/admin/mobile/auth/login'),
       headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-      body: jsonEncode({'email': email.trim(), 'password': password}),
+      body: jsonEncode({
+        'username': username.trim(),
+        'password': password,
+        'device_name': 'AlphaVPN Admin Android',
+      }),
     ).timeout(const Duration(seconds: 15));
     Map<String, dynamic> body = {};
     try {
@@ -101,6 +105,27 @@ class AdminApi {
       throw const AdminApiException('Сервер не вернул токен администратора');
     }
     return token;
+  }
+
+  Future<void> logout() async {
+    final response = await http.post(
+      _uri('/api/admin/mobile/auth/logout'),
+      headers: {
+        'Accept': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      },
+    ).timeout(const Duration(seconds: 15));
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      Map<String, dynamic> body = {};
+      try {
+        body = jsonDecode(response.body) as Map<String, dynamic>;
+      } catch (_) {
+        // Use the HTTP status when the server does not return JSON.
+      }
+      throw AdminApiException(
+        body['detail']?.toString() ?? 'Ошибка выхода: HTTP ${response.statusCode}',
+      );
+    }
   }
 }
 
@@ -144,8 +169,15 @@ class _AppGateState extends State<AppGate> {
   }
 
   Future<void> _signOut() async {
-    await _storage.delete(key: 'admin_access_token');
-    if (mounted) setState(() => _token = null);
+    final current = _token;
+    try {
+      if (current != null) await AdminApi(current).logout();
+    } catch (_) {
+      // Always clear local credentials, even if the server is unreachable.
+    } finally {
+      await _storage.delete(key: 'admin_access_token');
+      if (mounted) setState(() => _token = null);
+    }
   }
 
   @override
@@ -168,14 +200,14 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _email = TextEditingController();
+  final _username = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
   bool _obscure = true;
   String? _error;
 
   Future<void> _submit() async {
-    if (_email.text.trim().isEmpty || _password.text.isEmpty) {
+    if (_username.text.trim().isEmpty || _password.text.isEmpty) {
       setState(() => _error = 'Введите логин и пароль');
       return;
     }
@@ -184,7 +216,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await widget.onLogin(_email.text, _password.text);
+      await widget.onLogin(_username.text, _password.text);
     } catch (e) {
       if (mounted) setState(() => _error = e.toString());
     } finally {
@@ -194,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   void dispose() {
-    _email.dispose();
+    _username.dispose();
     _password.dispose();
     super.dispose();
   }
@@ -233,8 +265,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     style: TextStyle(color: _muted)),
                   const SizedBox(height: 30),
                   TextField(
-                    controller: _email,
-                    keyboardType: TextInputType.emailAddress,
+                    controller: _username,
+                    textInputAction: TextInputAction.next,
                     autofillHints: const [AutofillHints.username],
                     decoration: const InputDecoration(
                       labelText: 'Логин администратора',
@@ -410,14 +442,17 @@ class _OverviewPageState extends State<OverviewPage> {
 
   @override
   Widget build(BuildContext context) {
-    final stats = _data?['stats'] is Map<String, dynamic>
-        ? _data!['stats'] as Map<String, dynamic>
+    final orders = _data?['orders'] is Map<String, dynamic>
+        ? _data!['orders'] as Map<String, dynamic>
+        : <String, dynamic>{};
+    final users = _data?['users'] is Map<String, dynamic>
+        ? _data!['users'] as Map<String, dynamic>
         : <String, dynamic>{};
     final cards = [
-      ('Пользователи', Icons.people_alt_outlined, stats['users']),
-      ('Активные подписки', Icons.verified_user_outlined, stats['active_subscriptions']),
-      ('Платежи сегодня', Icons.payments_outlined, stats['payments_today']),
-      ('Серверы онлайн', Icons.dns_outlined, stats['servers_online']),
+      ('Пользователи', Icons.people_alt_outlined, users['total']),
+      ('Всего заказов', Icons.shopping_bag_outlined, orders['total']),
+      ('Оплачено заказов', Icons.verified_outlined, orders['paid']),
+      ('Выручка', Icons.payments_outlined, orders['revenue']),
     ];
     return RefreshIndicator(
       onRefresh: _load,
@@ -427,7 +462,7 @@ class _OverviewPageState extends State<OverviewPage> {
           const Text('Центр управления', style: TextStyle(
             fontSize: 26, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
-          const Text('Состояние AlphaVPN в реальном времени',
+          const Text('Сводка по данным административного API',
             style: TextStyle(color: _muted)),
           const SizedBox(height: 22),
           if (_loading) const LinearProgressIndicator(),
@@ -471,10 +506,31 @@ class _OverviewPageState extends State<OverviewPage> {
               return _StatCard(
                 title: item.$1,
                 icon: item.$2,
-                value: item.$3?.toString() ?? '—',
+                value: item.$3 == null ? '—' : item.$3.toString(),
               );
             },
           ),
+          if (_data?['recent'] is List && (_data!['recent'] as List).isNotEmpty) ...[
+            const SizedBox(height: 22),
+            const Text('Последние заказы',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            ...(_data!['recent'] as List).take(10).map((raw) {
+              final order = raw is Map ? raw : <String, dynamic>{};
+              final id = order['id']?.toString() ?? '—';
+              final status = order['status']?.toString() ?? '—';
+              final amount = order['amount']?.toString() ?? '—';
+              final email = order['email']?.toString() ?? '';
+              return Card(
+                color: _panel,
+                child: ListTile(
+                  title: Text('Заказ #$id'),
+                  subtitle: Text(email.isEmpty ? 'Статус: $status' : '$email · $status'),
+                  trailing: Text(amount),
+                ),
+              );
+            }),
+          ],
           const SizedBox(height: 20),
           const Text('Быстрый доступ',
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
