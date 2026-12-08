@@ -84,6 +84,32 @@ class AdminApi {
     return body;
   }
 
+  Future<dynamic> postData(String path, Map<String, dynamic> payload) async {
+    final response = await http.post(
+      _uri(path),
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        if (token != null) 'Authorization': 'Bearer $token',
+      },
+      body: jsonEncode(payload),
+    ).timeout(const Duration(seconds: 15));
+    dynamic body;
+    try {
+      body = response.body.isEmpty ? <String, dynamic>{} : jsonDecode(response.body);
+    } catch (_) {
+      body = <String, dynamic>{};
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = body is Map ? body['detail']?.toString() : null;
+      throw AdminApiException(
+        detail ?? 'Ошибка API: HTTP ${response.statusCode}',
+        statusCode: response.statusCode,
+      );
+    }
+    return body;
+  }
+
   Future<Map<String, dynamic>> get(String path) async {
     final body = await getData(path);
     if (body is Map<String, dynamic>) return body;
@@ -443,7 +469,11 @@ class _AdminHomeState extends State<AdminHome> {
               duration: const Duration(milliseconds: 220),
               child: _index == 0
                   ? OverviewPage(key: const ValueKey('overview'), token: widget.token)
-                  : _ModulePage(key: ValueKey(section.keyName), section: section, token: widget.token),
+                  : section.keyName == 'support'
+                      ? SupportPage(key: const ValueKey('support'), token: widget.token)
+                      : {'servers', 'notifications', 'settings'}.contains(section.keyName)
+                          ? StatusPage(key: ValueKey(section.keyName), section: section, token: widget.token)
+                          : _ModulePage(key: ValueKey(section.keyName), section: section, token: widget.token),
             ),
           ),
         ],
@@ -659,6 +689,296 @@ class _QuickAction extends StatelessWidget {
     side: BorderSide.none,
     padding: const EdgeInsets.all(8),
   );
+}
+
+class StatusPage extends StatefulWidget {
+  const StatusPage({required this.section, required this.token, super.key});
+  final _Section section;
+  final String token;
+  @override
+  State<StatusPage> createState() => _StatusPageState();
+}
+
+class _StatusPageState extends State<StatusPage> {
+  bool _loading = true;
+  String? _error;
+  Map<String, dynamic> _data = {};
+
+  String get _endpoint => switch (widget.section.keyName) {
+    'servers' => '/api/admin/mobile/servers',
+    'notifications' => '/api/admin/mobile/notifications',
+    _ => '/api/admin/mobile/settings',
+  };
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final result = await AdminApi(widget.token).get(_endpoint);
+      if (mounted) setState(() => _data = result);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  String _pretty(String key) {
+    final words = key.replaceAll('_', ' ').replaceAll('-', ' ');
+    return words.isEmpty ? key : '${words[0].toUpperCase()}${words.substring(1)}';
+  }
+
+  String _display(dynamic value) {
+    if (value == null) return '—';
+    if (value is bool) return value ? 'Подключено' : 'Не подключено';
+    if (value is Map || value is List) return const JsonEncoder.withIndent('  ').convert(value);
+    return value.toString();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entries = _data.entries.where((e) => !{'ok', 'status'}.contains(e.key)).toList();
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Row(children: [
+            Icon(widget.section.icon, color: _accent, size: 28),
+            const SizedBox(width: 12),
+            Expanded(child: Text(widget.section.title,
+              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800))),
+            IconButton(onPressed: _loading ? null : _load, icon: const Icon(Icons.refresh)),
+          ]),
+          const SizedBox(height: 8),
+          Text(switch (widget.section.keyName) {
+            'servers' => 'Состояние backend, базы данных и локальных ресурсов. Без внешних сетевых проверок.',
+            'notifications' => 'Фактическое состояние каналов доставки. Push не заявляется, если он не реализован.',
+            _ => 'Безопасные статусы интеграций. Секреты и токены не отображаются.',
+          }, style: const TextStyle(color: _muted)),
+          if (_loading) const LinearProgressIndicator(),
+          if (_error != null) Card(
+            color: const Color(0xFF3A202B),
+            child: ListTile(title: const Text('Не удалось получить состояние'),
+              subtitle: Text(_error!), trailing: IconButton(onPressed: _load, icon: const Icon(Icons.refresh))),
+          ),
+          if (!_loading && _error == null && _data.isEmpty)
+            const Padding(padding: EdgeInsets.all(24), child: Text('Нет данных от API')),
+          ...entries.map((entry) => Card(
+            color: _panel,
+            child: ListTile(
+              title: Text(_pretty(entry.key), style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(_display(entry.value), style: const TextStyle(color: _muted)),
+              leading: Icon(entry.value == true ? Icons.check_circle_outline : Icons.info_outline,
+                color: entry.value == true ? _accent : _muted),
+            ),
+          )),
+        ],
+      ),
+    );
+  }
+}
+
+class SupportPage extends StatefulWidget {
+  const SupportPage({required this.token, super.key});
+  final String token;
+  @override
+  State<SupportPage> createState() => _SupportPageState();
+}
+
+class _SupportPageState extends State<SupportPage> {
+  bool _loading = true;
+  String? _error;
+  List<Map<String, dynamic>> _tickets = [];
+  String _filter = 'all';
+
+  String get _listPath => '/api/admin/mobile/support/tickets?limit=50'
+      '${_filter == 'all' ? '' : '&status=$_filter'}';
+
+  @override
+  void initState() { super.initState(); _load(); }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final result = await AdminApi(widget.token).get(_listPath);
+      final raw = result['items'];
+      if (mounted) setState(() => _tickets = raw is List
+          ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : []);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openTicket(Map<String, dynamic> ticket) async {
+    final id = ticket['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _panel,
+      showDragHandle: true,
+      builder: (context) => _TicketDetail(token: widget.token, ticketId: id,
+        onChanged: _load),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => RefreshIndicator(
+    onRefresh: _load,
+    child: ListView(padding: const EdgeInsets.all(20), children: [
+      const Text('Поддержка', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
+      const SizedBox(height: 8),
+      const Text('Обращения клиентов и ответы администратора.', style: TextStyle(color: _muted)),
+      const SizedBox(height: 14),
+      SegmentedButton<String>(
+        segments: const [
+          ButtonSegment(value: 'all', label: Text('Все')),
+          ButtonSegment(value: 'open', label: Text('Открытые')),
+          ButtonSegment(value: 'answered', label: Text('Ответили')),
+          ButtonSegment(value: 'closed', label: Text('Закрытые')),
+        ],
+        selected: {_filter},
+        onSelectionChanged: (v) { setState(() => _filter = v.first); _load(); },
+      ),
+      if (_loading) const Padding(padding: EdgeInsets.only(top: 14), child: LinearProgressIndicator()),
+      if (_error != null) Card(color: const Color(0xFF3A202B), child: ListTile(
+        title: const Text('Ошибка загрузки'), subtitle: Text(_error!),
+        trailing: IconButton(onPressed: _load, icon: const Icon(Icons.refresh)))),
+      if (!_loading && _error == null && _tickets.isEmpty)
+        const Padding(padding: EdgeInsets.all(28), child: Center(child: Text('Обращений нет'))),
+      ..._tickets.map((t) => Card(color: _panel, child: ListTile(
+        onTap: () => _openTicket(t),
+        leading: const Icon(Icons.support_agent, color: _accent),
+        title: Text(t['subject']?.toString() ?? 'Обращение',
+          maxLines: 1, overflow: TextOverflow.ellipsis),
+        subtitle: Text('${t['email'] ?? 'Без email'} · ${t['status'] ?? '—'}\n${t['created_at'] ?? ''}',
+          maxLines: 2, overflow: TextOverflow.ellipsis),
+        trailing: const Icon(Icons.chevron_right),
+      ))),
+    ]),
+  );
+}
+
+class _TicketDetail extends StatefulWidget {
+  const _TicketDetail({required this.token, required this.ticketId, required this.onChanged});
+  final String token;
+  final String ticketId;
+  final Future<void> Function() onChanged;
+  @override
+  State<_TicketDetail> createState() => _TicketDetailState();
+}
+
+class _TicketDetailState extends State<_TicketDetail> {
+  bool _loading = true;
+  bool _busy = false;
+  String? _error;
+  Map<String, dynamic> _ticket = {};
+  List<Map<String, dynamic>> _messages = [];
+  final _message = TextEditingController();
+
+  String get _path => '/api/admin/mobile/support/tickets/${Uri.encodeComponent(widget.ticketId)}';
+
+  @override
+  void initState() { super.initState(); _load(); }
+  @override
+  void dispose() { _message.dispose(); super.dispose(); }
+
+  Future<void> _load() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final data = await AdminApi(widget.token).get(_path);
+      final raw = data['messages'];
+      if (mounted) setState(() {
+        _ticket = data['ticket'] is Map ? Map<String, dynamic>.from(data['ticket']) : {};
+        _messages = raw is List ? raw.whereType<Map>()
+            .map((e) => Map<String, dynamic>.from(e)).toList() : [];
+      });
+    } catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    finally { if (mounted) setState(() => _loading = false); }
+  }
+
+  Future<void> _reply() async {
+    final message = _message.text.trim();
+    if (message.isEmpty || message.length > 4000) return;
+    setState(() => _busy = true);
+    try {
+      await AdminApi(widget.token).postData('$_path/reply', {'message': message});
+      _message.clear();
+      await _load();
+      await widget.onChanged();
+    } catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  Future<void> _close() async {
+    setState(() => _busy = true);
+    try {
+      await AdminApi(widget.token).postData('$_path/close', {});
+      await _load();
+      await widget.onChanged();
+    } catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    finally { if (mounted) setState(() => _busy = false); }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final closed = _ticket['status']?.toString() == 'closed';
+    return SafeArea(child: Padding(
+      padding: EdgeInsets.only(left: 18, right: 18, top: 8,
+        bottom: MediaQuery.viewInsetsOf(context).bottom + 18),
+      child: SizedBox(height: MediaQuery.sizeOf(context).height * .82,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(_ticket['subject']?.toString() ?? 'Обращение #${widget.ticketId}',
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 4),
+          Text('${_ticket['email'] ?? ''} · ${_ticket['status'] ?? ''}',
+            style: const TextStyle(color: _muted)),
+          if (_loading) const LinearProgressIndicator(),
+          if (_error != null) Padding(padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(_error!, style: const TextStyle(color: Color(0xFFFF8292)))),
+          Expanded(child: ListView(
+            children: _messages.map((m) {
+              final admin = m['author']?.toString() == 'admin';
+              return Align(alignment: admin ? Alignment.centerRight : Alignment.centerLeft,
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 520),
+                  margin: const EdgeInsets.symmetric(vertical: 5),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: admin ? _panel2 : const Color(0xFF202C40),
+                    borderRadius: BorderRadius.circular(14)),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(admin ? 'Администратор' : 'Клиент',
+                      style: const TextStyle(color: _accent, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 5),
+                    Text(m['body']?.toString() ?? ''),
+                    const SizedBox(height: 4),
+                    Text(m['created_at']?.toString() ?? '',
+                      style: const TextStyle(color: _muted, fontSize: 10)),
+                  ]),
+                ));
+            }).toList(),
+          )),
+          if (!closed) ...[
+            TextField(controller: _message, minLines: 2, maxLines: 4,
+              maxLength: 4000, decoration: const InputDecoration(hintText: 'Ответ клиенту')),
+            const SizedBox(height: 8),
+            Row(children: [
+              OutlinedButton(onPressed: _busy ? null : _close, child: const Text('Закрыть')),
+              const Spacer(),
+              FilledButton.icon(onPressed: _busy ? null : _reply,
+                icon: const Icon(Icons.send), label: const Text('Ответить')),
+            ]),
+          ] else const Text('Обращение закрыто', style: TextStyle(color: _muted)),
+        ]),
+      ),
+    ));
+  }
 }
 
 class _ModulePage extends StatefulWidget {
