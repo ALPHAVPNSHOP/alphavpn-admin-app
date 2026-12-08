@@ -773,12 +773,53 @@ class _OverviewPageState extends State<OverviewPage> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          const Text('Центр управления', style: TextStyle(
-            fontSize: 26, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 6),
-          const Text('Сводка по данным административного API',
-            style: TextStyle(color: _muted)),
-          const SizedBox(height: 22),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF173B42), Color(0xFF17243A), Color(0xFF211F3D)],
+              ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: _accent.withValues(alpha: .18)),
+              boxShadow: [
+                BoxShadow(color: _accent.withValues(alpha: .06), blurRadius: 28, offset: const Offset(0, 10)),
+              ],
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                const Expanded(child: Text('ОПЕРАЦИОННЫЙ ЦЕНТР', style: TextStyle(
+                  color: _accent, fontSize: 10, letterSpacing: 2, fontWeight: FontWeight.w900,
+                ))),
+                IconButton(
+                  onPressed: _loading ? null : _load,
+                  tooltip: 'Обновить показатели',
+                  icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+                  style: IconButton.styleFrom(backgroundColor: Colors.white.withValues(alpha: .08)),
+                ),
+              ]),
+              const SizedBox(height: 7),
+              const Text('AlphaVPN Control', style: TextStyle(
+                fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.5,
+              )),
+              const SizedBox(height: 6),
+              Text(_error == null ? 'Показатели загружаются напрямую из административного API.' :
+                'Нет соединения с API. Проверьте подключение и повторите запрос.',
+                style: const TextStyle(color: Color(0xFFB7C7D9), height: 1.4)),
+              const SizedBox(height: 15),
+              Row(children: [
+                Icon(_error == null ? Icons.shield_outlined : Icons.warning_amber_rounded,
+                  size: 15, color: _error == null ? _accent : const Color(0xFFFFB36B)),
+                const SizedBox(width: 7),
+                Text(_error == null ? 'ЗАЩИЩЁННАЯ АДМИН-СЕССИЯ' : 'ТРЕБУЕТСЯ ПРОВЕРКА СОЕДИНЕНИЯ',
+                  style: TextStyle(fontSize: 9, letterSpacing: 1.1,
+                    color: _error == null ? _accent : const Color(0xFFFFB36B),
+                    fontWeight: FontWeight.w900)),
+              ]),
+            ]),
+          ),
+          const SizedBox(height: 18),
           if (_loading) const LinearProgressIndicator(),
           if (_error != null)
             Container(
@@ -862,16 +903,37 @@ class _StatCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: _panel,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.white.withValues(alpha: .06)),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_panel2, _panel],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: .075)),
+        boxShadow: [
+          BoxShadow(color: Colors.black.withValues(alpha: .12), blurRadius: 16, offset: const Offset(0, 7)),
+        ],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Icon(icon, color: _accent),
+        Row(children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: _accent.withValues(alpha: .11),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: _accent, size: 19),
+          ),
+          const Spacer(),
+          const Icon(Icons.north_east_rounded, color: Color(0xFF63758D), size: 15),
+        ]),
         const Spacer(),
-        Text(value, style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
+        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.5)),
+        const SizedBox(height: 3),
         Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: _muted, fontSize: 12)),
+          style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w600)),
       ]),
     );
   }
