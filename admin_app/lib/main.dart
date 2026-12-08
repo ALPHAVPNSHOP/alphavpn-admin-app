@@ -1190,6 +1190,7 @@ class _ModulePageState extends State<_ModulePage> {
       'status': 'Статус (например paid)',
       'provider': 'Провайдер',
       'plan_id': 'ID тарифа',
+      'user_id': 'ID пользователя',
       'date_from': 'Дата с (YYYY-MM-DD)',
       'date_to': 'Дата по (YYYY-MM-DD)',
       'amount_min': 'Сумма от',
@@ -1217,7 +1218,7 @@ class _ModulePageState extends State<_ModulePage> {
                       padding: const EdgeInsets.only(bottom: 10),
                       child: TextField(
                         controller: entry.value,
-                        keyboardType: {'amount_min', 'amount_max'}.contains(entry.key)
+                        keyboardType: {'amount_min', 'amount_max', 'user_id'}.contains(entry.key)
                             ? TextInputType.number : TextInputType.text,
                         decoration: InputDecoration(labelText: labels[entry.key]),
                       ),
@@ -1444,7 +1445,7 @@ class _ModulePageState extends State<_ModulePage> {
             'Тариф: ${plan['name'] ?? order['plan_id'] ?? '—'}\n'
             'Создан: ${order['created_at'] ?? '—'}\n'
             'Оплачен: ${order['paid_at'] ?? '—'}\n'
-            'Подписка привязана: ${order['has_subscription_url'] == true ? 'да' : 'нет'}\n\n'
+            'Подписка привязана: ${order['has_subscription_url'] == true || order['has_subscription_url'] == 1 ? 'да' : 'нет'}\n\n'
             'Платёжные данные доступны только для просмотра.',
           )),
           actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть'))],
@@ -1528,6 +1529,32 @@ class _ModulePageState extends State<_ModulePage> {
     final id = row['id']?.toString();
     if (id == null || id.isEmpty) return;
     final api = AdminApi(widget.token);
+    Map<String, dynamic> live = {};
+    String? liveError;
+    try {
+      final detail = await api.get('/api/admin/mobile/subscriptions/$id');
+      if (detail['live'] is Map) {
+        live = Map<String, dynamic>.from(detail['live']);
+      }
+      liveError = detail['live_error']?.toString();
+    } catch (e) {
+      liveError = e.toString();
+    }
+
+    String bytesLabel(dynamic raw) {
+      final value = raw is num ? raw.toDouble() : double.tryParse(raw?.toString() ?? '');
+      if (value == null) return '—';
+      if (value <= 0) return '0 Б';
+      const units = ['Б', 'КБ', 'МБ', 'ГБ', 'ТБ'];
+      var amount = value;
+      var unit = 0;
+      while (amount >= 1024 && unit < units.length - 1) {
+        amount /= 1024;
+        unit++;
+      }
+      return '${amount.toStringAsFixed(2)} ${units[unit]}';
+    }
+
     Future<void> run(String endpoint, Map<String, dynamic> payload, String success) async {
       try {
         await api.postData('/api/admin/mobile/subscriptions/$id/$endpoint', payload);
@@ -1559,7 +1586,38 @@ class _ModulePageState extends State<_ModulePage> {
     await showDialog<void>(context: context, builder: (c) => AlertDialog(
       backgroundColor: _panel,
       title: Text(row['remnawave_username']?.toString() ?? 'Подписка #$id'),
-      content: Text('Клиент: ${row['email'] ?? '—'}\nСтатус заказа: ${row['status'] ?? '—'}\nИстекает: ${row['expires_at'] ?? '—'}'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Клиент: ${row['email'] ?? '—'}'),
+              Text('Логин Remnawave: ${row['remnawave_username'] ?? '—'}'),
+              Text('Статус заказа: ${row['status'] ?? '—'}'),
+              Text('Срок по заказу: ${row['expires_at'] ?? '—'}'),
+              const Divider(height: 24),
+              const Text('ФАКТИЧЕСКОЕ СОСТОЯНИЕ REMNAWAVE',
+                style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
+              if (liveError != null && liveError!.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(liveError!, style: const TextStyle(color: Color(0xFFFFB3BE))),
+                ),
+              if (live.isNotEmpty) ...[
+                Text('Статус: ${live['status'] ?? '—'}'),
+                Text('Действует до: ${live['expire_at'] ?? '—'}'),
+                Text('Лимит устройств: ${live['devices_limit'] ?? '—'}'),
+                Text('Использовано трафика: ${bytesLabel(live['traffic_used_bytes'])}'),
+                Text('Лимит трафика: ${bytesLabel(live['traffic_limit_bytes'])}'),
+              ],
+              if (live.isEmpty && (liveError == null || liveError!.isEmpty))
+                const Text('Нет данных Remnawave'),
+            ],
+          ),
+        ),
+      ),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть')),
         TextButton(onPressed: () async {
