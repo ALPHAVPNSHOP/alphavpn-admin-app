@@ -1130,6 +1130,10 @@ class _ModulePageState extends State<_ModulePage> {
   String? _error;
   List<Map<String, dynamic>> _records = [];
   final _search = TextEditingController();
+  String _userStatus = 'all';
+  String _subscriptionStatus = '';
+  String _paymentSort = 'created_desc';
+  Map<String, String> _paymentFilters = {};
 
   static const _readSections = {'users', 'subscriptions', 'payments', 'audit'};
   bool get _hasReadApi => _readSections.contains(widget.section.keyName);
@@ -1159,17 +1163,125 @@ class _ModulePageState extends State<_ModulePage> {
 
   String _endpoint() {
     final query = _search.text.trim();
+    final params = <String, String>{'limit': '50', 'offset': '0'};
     switch (widget.section.keyName) {
       case 'users':
-        return '/api/admin/mobile/users?limit=50&offset=0${query.isEmpty ? '' : '&q_=${Uri.encodeQueryComponent(query)}'}';
+        if (query.isNotEmpty) params['q_'] = query;
+        params['status'] = _userStatus;
+        return '/api/admin/mobile/users?${Uri(queryParameters: params).query}';
       case 'payments':
-        return '/api/admin/mobile/orders?limit=50&offset=0${query.isEmpty ? '' : '&q_=${Uri.encodeQueryComponent(query)}'}';
+        if (query.isNotEmpty) params['q_'] = query;
+        params.addAll(_paymentFilters);
+        params['sort'] = _paymentSort;
+        return '/api/admin/mobile/orders?${Uri(queryParameters: params).query}';
       case 'subscriptions':
-        return '/api/admin/mobile/subscriptions';
+        if (query.isNotEmpty) params['q_'] = query;
+        if (_subscriptionStatus.isNotEmpty) params['status'] = _subscriptionStatus;
+        return '/api/admin/mobile/subscriptions?${Uri(queryParameters: params).query}';
       case 'audit':
         return '/api/admin/mobile/audit?limit=50';
       default:
         return '';
+    }
+  }
+
+  Future<void> _showPaymentFilters() async {
+    const labels = <String, String>{
+      'status': 'Статус (например paid)',
+      'provider': 'Провайдер',
+      'plan_id': 'ID тарифа',
+      'date_from': 'Дата с (YYYY-MM-DD)',
+      'date_to': 'Дата по (YYYY-MM-DD)',
+      'amount_min': 'Сумма от',
+      'amount_max': 'Сумма до',
+    };
+    final fields = <String, TextEditingController>{
+      for (final entry in labels.entries)
+        entry.key: TextEditingController(text: _paymentFilters[entry.key] ?? ''),
+    };
+    var selectedSort = _paymentSort;
+    try {
+      final result = await showDialog<Map<String, String>?>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, setDialogState) => AlertDialog(
+            backgroundColor: _panel,
+            title: const Text('Фильтры платежей'),
+            content: SizedBox(
+              width: 440,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ...fields.entries.map((entry) => Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: TextField(
+                        controller: entry.value,
+                        keyboardType: {'amount_min', 'amount_max'}.contains(entry.key)
+                            ? TextInputType.number : TextInputType.text,
+                        decoration: InputDecoration(labelText: labels[entry.key]),
+                      ),
+                    )),
+                    InputDecorator(
+                      decoration: const InputDecoration(labelText: 'Сортировка'),
+                      child: DropdownButtonHideUnderline(
+                        child: DropdownButton<String>(
+                          isExpanded: true,
+                          value: selectedSort,
+                          items: const [
+                            DropdownMenuItem(value: 'created_desc', child: Text('Новые сначала')),
+                            DropdownMenuItem(value: 'created_asc', child: Text('Старые сначала')),
+                            DropdownMenuItem(value: 'amount_desc', child: Text('Сумма: по убыванию')),
+                            DropdownMenuItem(value: 'amount_asc', child: Text('Сумма: по возрастанию')),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) setDialogState(() => selectedSort = value);
+                          },
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, <String, String>{'__clear__': '1'}),
+                child: const Text('Сбросить'),
+              ),
+              TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Отмена')),
+              FilledButton(
+                onPressed: () {
+                  final values = <String, String>{'__sort__': selectedSort};
+                  for (final entry in fields.entries) {
+                    final value = entry.value.text.trim();
+                    if (value.isNotEmpty) values[entry.key] = value;
+                  }
+                  Navigator.pop(dialogContext, values);
+                },
+                child: const Text('Применить'),
+              ),
+            ],
+          ),
+        ),
+      );
+      if (result == null || !mounted) return;
+      setState(() {
+        if (result['__clear__'] == '1') {
+          _paymentFilters = {};
+          _paymentSort = 'created_desc';
+        } else {
+          _paymentSort = result['__sort__'] ?? 'created_desc';
+          _paymentFilters = Map.fromEntries(
+            result.entries.where((entry) => !entry.key.startsWith('__')),
+          );
+        }
+      });
+      await _load();
+    } finally {
+      for (final controller in fields.values) {
+        controller.dispose();
+      }
     }
   }
 
@@ -1315,13 +1427,31 @@ class _ModulePageState extends State<_ModulePage> {
     } else if (kind == 'subscriptions') {
       await _subscriptionActions(row);
     } else if (kind == 'payments') {
-      if (!mounted) return;
-      await showDialog<void>(context: context, builder: (c) => AlertDialog(
-        backgroundColor: _panel,
-        title: Text('Заказ #$id'),
-        content: Text('Статус: ${row['status'] ?? '—'}\nСумма: ${row['amount'] ?? '—'} ₽\nEmail: ${row['email'] ?? '—'}\nПровайдер: ${row['payment_provider'] ?? '—'}\nСоздан: ${row['created_at'] ?? '—'}\nОплачен: ${row['paid_at'] ?? '—'}'),
-        actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть'))],
-      ));
+      try {
+        final data = await api.get('/api/admin/mobile/orders/$id');
+        final order = data['order'] is Map
+            ? Map<String, dynamic>.from(data['order']) : row;
+        final plan = data['plan'] is Map ? Map<String, dynamic>.from(data['plan']) : {};
+        if (!mounted) return;
+        await showDialog<void>(context: context, builder: (c) => AlertDialog(
+          backgroundColor: _panel,
+          title: Text('Заказ #$id'),
+          content: SingleChildScrollView(child: Text(
+            'Статус: ${order['status'] ?? '—'}\n'
+            'Сумма: ${order['amount'] ?? '—'} ₽\n'
+            'Email: ${order['email'] ?? '—'}\n'
+            'Провайдер: ${order['payment_provider'] ?? '—'}\n'
+            'Тариф: ${plan['name'] ?? order['plan_id'] ?? '—'}\n'
+            'Создан: ${order['created_at'] ?? '—'}\n'
+            'Оплачен: ${order['paid_at'] ?? '—'}\n'
+            'Подписка привязана: ${order['has_subscription_url'] == true ? 'да' : 'нет'}\n\n'
+            'Платёжные данные доступны только для просмотра.',
+          )),
+          actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть'))],
+        ));
+      } catch (e) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+      }
     }
   }
 
@@ -1536,19 +1666,71 @@ class _ModulePageState extends State<_ModulePage> {
           const SizedBox(height: 8),
           Text(_descriptions[widget.section.keyName] ?? '',
               style: const TextStyle(color: _muted)),
-          if (widget.section.keyName == 'users' || widget.section.keyName == 'payments') ...[
+          if (widget.section.keyName == 'users' ||
+              widget.section.keyName == 'payments' ||
+              widget.section.keyName == 'subscriptions') ...[
             const SizedBox(height: 14),
             TextField(
               controller: _search,
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => _load(),
               decoration: InputDecoration(
-                hintText: widget.section.keyName == 'users' ? 'Поиск по email' : 'Поиск по email, Telegram или ID',
+                hintText: switch (widget.section.keyName) {
+                  'users' => 'Поиск по email или ID',
+                  'payments' => 'Поиск по email, Telegram, ID или транзакции',
+                  _ => 'Поиск по email, Telegram или Remnawave username',
+                },
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: IconButton(
                   onPressed: () { _search.clear(); _load(); },
                   icon: const Icon(Icons.clear),
                 ),
+              ),
+            ),
+          ],
+          if (widget.section.keyName == 'users') ...[
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              ('all', 'Все'),
+              ('active', 'Активные'),
+              ('blocked', 'Заблокированные'),
+              ('verified', 'Email подтверждён'),
+              ('unverified', 'Email не подтверждён'),
+            ].map((item) => ChoiceChip(
+              label: Text(item.$2),
+              selected: _userStatus == item.$1,
+              onSelected: _loading ? null : (selected) {
+                if (!selected) return;
+                setState(() => _userStatus = item.$1);
+                _load();
+              },
+            )).toList()),
+          ],
+          if (widget.section.keyName == 'subscriptions') ...[
+            const SizedBox(height: 10),
+            TextFormField(
+              key: ValueKey(_subscriptionStatus),
+              initialValue: _subscriptionStatus,
+              decoration: const InputDecoration(
+                labelText: 'Статус заказа (необязательно)',
+                hintText: 'Точное значение статуса',
+              ),
+              onFieldSubmitted: (value) {
+                setState(() => _subscriptionStatus = value.trim());
+                _load();
+              },
+            ),
+          ],
+          if (widget.section.keyName == 'payments') ...[
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _loading ? null : _showPaymentFilters,
+                icon: const Icon(Icons.filter_alt_outlined),
+                label: Text(_paymentFilters.isEmpty
+                    ? 'Фильтры и сортировка'
+                    : 'Фильтры: ${_paymentFilters.length}'),
               ),
             ),
           ],
