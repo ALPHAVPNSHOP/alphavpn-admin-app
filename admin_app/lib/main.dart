@@ -1600,7 +1600,7 @@ class _ModulePageState extends State<_ModulePage> {
               const Divider(height: 24),
               const Text('ФАКТИЧЕСКОЕ СОСТОЯНИЕ REMNAWAVE',
                 style: TextStyle(color: _accent, fontWeight: FontWeight.w800)),
-              if (liveError != null && liveError!.isNotEmpty)
+              if (liveError != null && liveError.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(liveError!, style: const TextStyle(color: Color(0xFFFFB3BE))),
@@ -1612,7 +1612,7 @@ class _ModulePageState extends State<_ModulePage> {
                 Text('Использовано трафика: ${bytesLabel(live['traffic_used_bytes'])}'),
                 Text('Лимит трафика: ${bytesLabel(live['traffic_limit_bytes'])}'),
               ],
-              if (live.isEmpty && (liveError == null || liveError!.isEmpty))
+              if (live.isEmpty && (liveError == null || liveError.isEmpty))
                 const Text('Нет данных Remnawave'),
             ],
           ),
