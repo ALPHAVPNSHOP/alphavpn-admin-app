@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+// Flutter's Material library remains the supported stable UI toolkit for this app.
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -343,7 +345,7 @@ class _AdminHomeState extends State<AdminHome> {
               duration: const Duration(milliseconds: 220),
               child: _index == 0
                   ? OverviewPage(key: const ValueKey('overview'), token: widget.token)
-                  : ModulePage(key: ValueKey(section.keyName), section: section),
+                  : _ModulePage(key: ValueKey(section.keyName), section: section),
             ),
           ),
         ],
@@ -530,8 +532,8 @@ class _QuickAction extends StatelessWidget {
   );
 }
 
-class ModulePage extends StatelessWidget {
-  const ModulePage({required this.section, super.key});
+class _ModulePage extends StatelessWidget {
+  const _ModulePage({required this.section, super.key});
   final _Section section;
 
   static const _descriptions = <String, String>{
