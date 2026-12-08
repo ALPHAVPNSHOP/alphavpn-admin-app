@@ -276,7 +276,7 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await widget.onLogin(_username.text, _password.text);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) { setState(() => _error = e.toString()); }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -472,7 +472,7 @@ class _AdminHomeState extends State<AdminHome> {
                   : section.keyName == 'support'
                       ? SupportPage(key: const ValueKey('support'), token: widget.token)
                       : {'servers', 'notifications', 'settings'}.contains(section.keyName)
-                          ? StatusPage(key: ValueKey(section.keyName), section: section, token: widget.token)
+                          ? _StatusPage(key: ValueKey(section.keyName), section: section, token: widget.token)
                           : _ModulePage(key: ValueKey(section.keyName), section: section, token: widget.token),
             ),
           ),
@@ -531,7 +531,7 @@ class _OverviewPageState extends State<OverviewPage> {
       final result = await AdminApi(widget.token).get('/api/admin/mobile/overview');
       if (mounted) setState(() => _data = result);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) { setState(() => _error = e.toString()); }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -691,15 +691,15 @@ class _QuickAction extends StatelessWidget {
   );
 }
 
-class StatusPage extends StatefulWidget {
-  const StatusPage({required this.section, required this.token, super.key});
+class _StatusPage extends StatefulWidget {
+  const _StatusPage({required this.section, required this.token, super.key});
   final _Section section;
   final String token;
   @override
-  State<StatusPage> createState() => _StatusPageState();
+  State<_StatusPage> createState() => _StatusPageState();
 }
 
-class _StatusPageState extends State<StatusPage> {
+class _StatusPageState extends State<_StatusPage> {
   bool _loading = true;
   String? _error;
   Map<String, dynamic> _data = {};
@@ -719,7 +719,7 @@ class _StatusPageState extends State<StatusPage> {
       final result = await AdminApi(widget.token).get(_endpoint);
       if (mounted) setState(() => _data = result);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) { setState(() => _error = e.toString()); }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -809,7 +809,7 @@ class _SupportPageState extends State<SupportPage> {
           ? raw.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
           : []);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) { setState(() => _error = e.toString()); }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -899,7 +899,7 @@ class _TicketDetailState extends State<_TicketDetail> {
         _messages = raw is List ? raw.whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e)).toList() : [];
       });
-    } catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    } catch (e) { if (mounted) { setState(() => _error = e.toString()); } }
     finally { if (mounted) setState(() => _loading = false); }
   }
 
@@ -912,7 +912,7 @@ class _TicketDetailState extends State<_TicketDetail> {
       _message.clear();
       await _load();
       await widget.onChanged();
-    } catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    } catch (e) { if (mounted) { setState(() => _error = e.toString()); } }
     finally { if (mounted) setState(() => _busy = false); }
   }
 
@@ -922,7 +922,7 @@ class _TicketDetailState extends State<_TicketDetail> {
       await AdminApi(widget.token).postData('$_path/close', {});
       await _load();
       await widget.onChanged();
-    } catch (e) { if (mounted) setState(() => _error = e.toString()); }
+    } catch (e) { if (mounted) { setState(() => _error = e.toString()); } }
     finally { if (mounted) setState(() => _busy = false); }
   }
 
