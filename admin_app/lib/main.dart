@@ -513,49 +513,184 @@ class _AdminHomeState extends State<AdminHome> {
   @override
   Widget build(BuildContext context) {
     final section = _sections[_index];
+    final wide = MediaQuery.sizeOf(context).width >= 760;
     return Scaffold(
       appBar: AppBar(
-        title: const Row(children: [
-          Icon(Icons.shield_moon, color: _accent),
-          SizedBox(width: 10),
-          Text('AlphaVPN Admin', style: TextStyle(fontWeight: FontWeight.w800)),
-        ]),
+        toolbarHeight: 68,
+        titleSpacing: 20,
+        title: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [_accent, Color(0xFF75A7FF)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(13),
+                boxShadow: [
+                  BoxShadow(color: _accent.withValues(alpha: .18), blurRadius: 18, spreadRadius: 1),
+                ],
+              ),
+              child: const Icon(Icons.shield_rounded, color: Color(0xFF07130F), size: 23),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text('ALPHA VPN', style: TextStyle(
+                    fontSize: 10, letterSpacing: 2.2, color: _accent, fontWeight: FontWeight.w900,
+                  )),
+                  Text(section.title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                ],
+              ),
+            ),
+          ],
+        ),
         actions: [
+          if (wide)
+            Container(
+              margin: const EdgeInsets.symmetric(vertical: 17),
+              padding: const EdgeInsets.symmetric(horizontal: 11),
+              decoration: BoxDecoration(
+                color: _accent.withValues(alpha: .09),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _accent.withValues(alpha: .18)),
+              ),
+              child: const Row(children: [
+                Icon(Icons.circle, size: 7, color: _accent),
+                SizedBox(width: 7),
+                Text('ADMIN', style: TextStyle(fontSize: 10, letterSpacing: 1.2,
+                  fontWeight: FontWeight.w900, color: _accent)),
+              ]),
+            ),
           IconButton(
-            tooltip: 'Выйти',
+            tooltip: 'Выйти из панели',
             onPressed: widget.onLogout,
-            icon: const Icon(Icons.logout),
+            icon: const Icon(Icons.logout_rounded),
           ),
+          const SizedBox(width: 8),
         ],
       ),
-      body: Row(
-        children: [
-          if (MediaQuery.sizeOf(context).width >= 760)
-            NavigationRail(
-              selectedIndex: _index,
-              onDestinationSelected: (v) => setState(() => _index = v),
-              labelType: NavigationRailLabelType.all,
-              backgroundColor: _panel,
-              destinations: _sections.map((s) => NavigationRailDestination(
-                icon: Icon(s.icon), label: Text(s.title),
-              )).toList(),
-            ),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 220),
-              child: _index == 0
-                  ? OverviewPage(key: const ValueKey('overview'), token: widget.token)
-                  : section.keyName == 'support'
-                      ? SupportPage(key: const ValueKey('support'), token: widget.token)
-                      : {'servers', 'notifications', 'settings'}.contains(section.keyName)
-                          ? _StatusPage(key: ValueKey(section.keyName), section: section, token: widget.token)
-                          : _ModulePage(key: ValueKey(section.keyName), section: section, token: widget.token),
-            ),
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [_bg, Color(0xFF0A1424), _bg],
           ),
-        ],
+        ),
+        child: Row(
+          children: [
+            if (wide)
+              Container(
+                width: 206,
+                margin: const EdgeInsets.fromLTRB(12, 8, 0, 12),
+                decoration: BoxDecoration(
+                  color: _panel.withValues(alpha: .92),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: Colors.white.withValues(alpha: .06)),
+                ),
+                child: Column(
+                  children: [
+                    const Padding(
+                      padding: EdgeInsets.fromLTRB(18, 22, 18, 14),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text('УПРАВЛЕНИЕ', style: TextStyle(
+                          color: _muted, fontSize: 10, letterSpacing: 1.8,
+                          fontWeight: FontWeight.w900,
+                        )),
+                      ),
+                    ),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: const EdgeInsets.symmetric(horizontal: 9),
+                        itemCount: _sections.length,
+                        itemBuilder: (context, index) {
+                          final item = _sections[index];
+                          final selected = _index == index;
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 5),
+                            child: Material(
+                              color: selected ? _accent.withValues(alpha: .12) : Colors.transparent,
+                              borderRadius: BorderRadius.circular(13),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(13),
+                                onTap: () => setState(() => _index = index),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                      color: selected ? _accent.withValues(alpha: .24) : Colors.transparent,
+                                    ),
+                                  ),
+                                  child: Row(children: [
+                                    Icon(item.icon, size: 19, color: selected ? _accent : _muted),
+                                    const SizedBox(width: 11),
+                                    Expanded(child: Text(item.title, maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: selected ? Colors.white : _muted,
+                                        fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                                      ))),
+                                    if (selected) const Icon(Icons.chevron_right, size: 17, color: _accent),
+                                  ]),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: _panel2,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Row(children: [
+                          Icon(Icons.verified_user_outlined, size: 17, color: _accent),
+                          SizedBox(width: 8),
+                          Expanded(child: Text('Защищённая сессия', style: TextStyle(
+                            fontSize: 10, color: _muted, fontWeight: FontWeight.w600,
+                          ))),
+                        ]),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            Expanded(
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 240),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: _index == 0
+                    ? OverviewPage(key: const ValueKey('overview'), token: widget.token)
+                    : section.keyName == 'support'
+                        ? SupportPage(key: const ValueKey('support'), token: widget.token)
+                        : {'servers', 'notifications', 'settings'}.contains(section.keyName)
+                            ? _StatusPage(key: ValueKey(section.keyName), section: section, token: widget.token)
+                            : _ModulePage(key: ValueKey(section.keyName), section: section, token: widget.token),
+              ),
+            ),
+          ],
+        ),
       ),
-      bottomNavigationBar: MediaQuery.sizeOf(context).width < 760
+      bottomNavigationBar: !wide
           ? NavigationBar(
+              height: 70,
               selectedIndex: _mobileSelectedIndex,
               onDestinationSelected: (value) {
                 if (value == 4) {
@@ -566,11 +701,11 @@ class _AdminHomeState extends State<AdminHome> {
                 }
               },
               destinations: const [
-                NavigationDestination(icon: Icon(Icons.grid_view), label: 'Обзор'),
-                NavigationDestination(icon: Icon(Icons.people), label: 'Клиенты'),
-                NavigationDestination(icon: Icon(Icons.card_membership), label: 'Подписки'),
-                NavigationDestination(icon: Icon(Icons.dns), label: 'Серверы'),
-                NavigationDestination(icon: Icon(Icons.menu), label: 'Ещё'),
+                NavigationDestination(icon: Icon(Icons.space_dashboard_outlined), selectedIcon: Icon(Icons.space_dashboard), label: 'Обзор'),
+                NavigationDestination(icon: Icon(Icons.people_alt_outlined), selectedIcon: Icon(Icons.people_alt), label: 'Клиенты'),
+                NavigationDestination(icon: Icon(Icons.vpn_key_outlined), selectedIcon: Icon(Icons.vpn_key), label: 'Подписки'),
+                NavigationDestination(icon: Icon(Icons.dns_outlined), selectedIcon: Icon(Icons.dns), label: 'Узлы'),
+                NavigationDestination(icon: Icon(Icons.grid_view_rounded), selectedIcon: Icon(Icons.grid_view_rounded), label: 'Ещё'),
               ],
             )
           : null,
