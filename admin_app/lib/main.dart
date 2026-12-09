@@ -3,6 +3,7 @@ import 'dart:convert';
 // Flutter's Material library remains the supported stable UI toolkit for this app.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -1664,6 +1665,28 @@ class _ModulePageState extends State<_ModulePage> {
     });
   }
 
+  Future<void> _copyCurrentCsv() async {
+    if (_records.isEmpty) return;
+    final keys = <String>[];
+    for (final row in _records) {
+      for (final key in row.keys) {
+        if (!keys.contains(key)) keys.add(key);
+      }
+    }
+    String cell(dynamic value) {
+      final raw = value is Map || value is List ? jsonEncode(value) : (value?.toString() ?? '');
+      return '"${raw.replaceAll('"', '""')}"';
+    }
+    final lines = <String>[
+      keys.map(cell).join(','),
+      ..._records.map((row) => keys.map((key) => cell(row[key])).join(',')),
+    ];
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text('CSV скопирован: ${_records.length} записей текущей страницы'),
+    ));
+  }
+
   bool _truthy(dynamic value) => value == true || value == 1 || value?.toString() == '1';
 
   String _value(Map<String, dynamic> row, String key, [String fallback = '—']) {
@@ -2129,6 +2152,8 @@ class _ModulePageState extends State<_ModulePage> {
             const SizedBox(width: 12),
             Expanded(child: Text(widget.section.title,
               style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800))),
+            IconButton(onPressed: _records.isEmpty ? null : _copyCurrentCsv,
+              icon: const Icon(Icons.file_download_outlined), tooltip: 'Скопировать текущую страницу в CSV'),
             IconButton(onPressed: _loading ? null : _load,
               icon: const Icon(Icons.refresh), tooltip: 'Обновить'),
           ]),
