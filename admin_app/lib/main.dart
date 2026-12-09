@@ -1650,7 +1650,7 @@ class _ModulePageState extends State<_ModulePage> {
             backgroundColor: _panel,
             title: const Text('Ошибки массовой операции'),
             content: SizedBox(width: 440, child: SingleChildScrollView(
-              child: Text(failures.join('\\n\\n')),
+              child: Text(failures.join(' | ')),
             )),
             actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть'))],
           ),
@@ -1681,7 +1681,7 @@ class _ModulePageState extends State<_ModulePage> {
       keys.map(cell).join(','),
       ..._records.map((row) => keys.map((key) => cell(row[key])).join(',')),
     ];
-    await Clipboard.setData(ClipboardData(text: lines.join('\\n')));
+    await Clipboard.setData(ClipboardData(text: lines.join(String.fromCharCode(10))));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text('CSV скопирован: ${_records.length} записей текущей страницы'),
     ));
