@@ -1650,7 +1650,7 @@ class _ModulePageState extends State<_ModulePage> {
             backgroundColor: _panel,
             title: const Text('Ошибки массовой операции'),
             content: SizedBox(width: 440, child: SingleChildScrollView(
-              child: Text(failures.join('\n\n')),
+              child: Text(failures.join('\\n\\n')),
             )),
             actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть'))],
           ),
@@ -1681,7 +1681,7 @@ class _ModulePageState extends State<_ModulePage> {
       keys.map(cell).join(','),
       ..._records.map((row) => keys.map((key) => cell(row[key])).join(',')),
     ];
-    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
+    await Clipboard.setData(ClipboardData(text: lines.join('\\n')));
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Text('CSV скопирован: ${_records.length} записей текущей страницы'),
     ));
@@ -2237,5 +2237,124 @@ class _ModulePageState extends State<_ModulePage> {
           ],
           if (widget.section.keyName == 'users' && _records.isNotEmpty) ...[
             const SizedBox(height: 12),
+            Card(color: _panel, child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text(_selectedUsers.isEmpty ? 'Выбор клиентов' : 'Выбрано: ${_selectedUsers.length}',
+                    style: const TextStyle(fontWeight: FontWeight.w800))),
+                  TextButton(
+                    onPressed: _bulkBusy ? null : () => setState(() {
+                      if (_selectedUsers.length == _records.length) {
+                        _selectedUsers.clear();
+                      } else {
+                        _selectedUsers..clear()..addAll(_records.map((row) => row['id']?.toString() ?? '')
+                            .where((id) => id.isNotEmpty));
+                      }
+                    }),
+                    child: Text(_selectedUsers.length == _records.length ? 'Снять выбор' : 'Выбрать страницу'),
+                  ),
+                ]),
+                if (_selectedUsers.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: [
+                  FilledButton.tonalIcon(onPressed: _bulkBusy ? null : () => _bulkUserAction('block'),
+                    icon: const Icon(Icons.block), label: const Text('Заблокировать')),
+                  FilledButton.tonalIcon(onPressed: _bulkBusy ? null : () => _bulkUserAction('unblock'),
+                    icon: const Icon(Icons.lock_open), label: const Text('Разблокировать')),
+                  OutlinedButton.icon(onPressed: _bulkBusy ? null : () => _bulkUserAction('verify'),
+                    icon: const Icon(Icons.verified_outlined), label: const Text('Подтвердить email')),
+                  if (_bulkBusy) const SizedBox(width: 18, height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2)),
+                ]),
+                const Text('Операции выполняются последовательно через защищённый API; ошибки отдельных клиентов не прерывают всю операцию.',
+                  style: TextStyle(color: _muted, fontSize: 11)),
+              ]),
+            )),
+          ],
+          if (_loading) const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: LinearProgressIndicator(),
+          ),
+          if (_error != null)
             Card(
-              color: _panel,
+              color: const Color(0xFF3A202B),
+              child: ListTile(
+                title: const Text('Не удалось загрузить данные'),
+                subtitle: Text(_error!),
+                trailing: IconButton(onPressed: _load, icon: const Icon(Icons.refresh)),
+              ),
+            ),
+          if (!_loading && _error == null && _records.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 36),
+              child: Center(child: Text('Записей пока нет')),
+            ),
+          if (_hasReadApi && !_loading && _error == null && widget.section.keyName != 'audit') ...[
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: Text('Показано ${_records.length} из $_total',
+                style: const TextStyle(color: _muted, fontSize: 12))),
+              IconButton(tooltip: 'Предыдущая страница',
+                onPressed: _offset <= 0 ? null : () {
+                  setState(() => _offset = (_offset - _pageSize).clamp(0, 1 << 30));
+                  _load();
+                }, icon: const Icon(Icons.chevron_left)),
+              IconButton(tooltip: 'Следующая страница',
+                onPressed: _offset + _records.length >= _total ? null : () {
+                  setState(() => _offset += _pageSize);
+                  _load();
+                }, icon: const Icon(Icons.chevron_right)),
+            ]),
+          ],
+          ..._records.map((row) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Card(
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
+                onTap: widget.section.keyName == 'users' && _selectedUsers.isNotEmpty
+                    ? () => _toggleUserSelection(row['id']?.toString() ?? '')
+                    : {'users', 'subscriptions', 'payments'}.contains(widget.section.keyName)
+                        ? () => _openRecord(row) : null,
+                onLongPress: widget.section.keyName == 'users'
+                    ? () => _toggleUserSelection(row['id']?.toString() ?? '') : null,
+                leading: Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: _accent.withValues(alpha: .09),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    switch (widget.section.keyName) {
+                      'users' => Icons.person_outline_rounded,
+                      'subscriptions' => Icons.vpn_key_rounded,
+                      'payments' => Icons.receipt_long_rounded,
+                      _ => Icons.history_rounded,
+                    },
+                    color: _accent,
+                    size: 20,
+                  ),
+                ),
+                title: Text(_title(row), maxLines: 1, overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                subtitle: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(_subtitle(row), maxLines: 2, overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: _muted, fontSize: 11, height: 1.35)),
+                ),
+                trailing: widget.section.keyName == 'users'
+                    ? _selectedUsers.isNotEmpty
+                        ? Checkbox(value: _selectedUsers.contains(row['id']?.toString() ?? ''),
+                            onChanged: _bulkBusy ? null : (_) => _toggleUserSelection(row['id']?.toString() ?? ''))
+                        : Text(_trailing(row)!, style: const TextStyle(color: _accent, fontWeight: FontWeight.w800))
+                    : _trailing(row) == null
+                        ? ({'subscriptions', 'payments'}.contains(widget.section.keyName)
+                            ? const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _muted) : null)
+                        : Text(_trailing(row)!, style: const TextStyle(color: _accent, fontWeight: FontWeight.w800)),
+              ),
+            ),
+          )),
+        ],
+      ),
+    );
+  }
+}
