@@ -1637,8 +1637,7 @@ class _ModulePageState extends State<_ModulePage> {
     });
     await _load();
     if (!mounted) return;
-    final summary = 'Успешно: $succeeded из ${ids.length}' +
-        (failures.isEmpty ? '' : '. Ошибок: ${failures.length}');
+    final summary = 'Успешно: $succeeded из ${ids.length}${failures.isEmpty ? '' : '. Ошибок: ${failures.length}'}';
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       duration: const Duration(seconds: 5),
       content: Text(summary),
@@ -1682,9 +1681,11 @@ class _ModulePageState extends State<_ModulePage> {
       ..._records.map((row) => keys.map((key) => cell(row[key])).join(',')),
     ];
     await Clipboard.setData(ClipboardData(text: lines.join(String.fromCharCode(10))));
-    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text('CSV скопирован: ${_records.length} записей текущей страницы'),
-    ));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('CSV скопирован: ${_records.length} записей текущей страницы'),
+      ));
+    }
   }
 
   bool _truthy(dynamic value) => value == true || value == 1 || value?.toString() == '1';
