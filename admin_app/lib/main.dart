@@ -1388,6 +1388,11 @@ class _ModulePageState extends State<_ModulePage> {
   String _subscriptionStatus = '';
   String _paymentSort = 'created_desc';
   Map<String, String> _paymentFilters = {};
+  final Set<String> _selectedUsers = <String>{};
+  int _offset = 0;
+  int _total = 0;
+  bool _bulkBusy = false;
+  static const int _pageSize = 50;
 
   static const _readSections = {'users', 'subscriptions', 'payments', 'audit'};
   bool get _hasReadApi => _readSections.contains(widget.section.keyName);
@@ -1417,7 +1422,7 @@ class _ModulePageState extends State<_ModulePage> {
 
   String _endpoint() {
     final query = _search.text.trim();
-    final params = <String, String>{'limit': '50', 'offset': '0'};
+    final params = <String, String>{'limit': '$_pageSize', 'offset': '$_offset'};
     switch (widget.section.keyName) {
       case 'users':
         if (query.isNotEmpty) params['q_'] = query;
@@ -1553,14 +1558,94 @@ class _ModulePageState extends State<_ModulePage> {
         rows = const [];
       }
       if (mounted) {
-        setState(() => _records = rows.whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row)).toList());
+        setState(() {
+          _records = rows.whereType<Map>()
+              .map((row) => Map<String, dynamic>.from(row)).toList();
+          _total = result is Map && result['total'] is num
+              ? (result['total'] as num).toInt()
+              : (_offset + _records.length);
+          final visibleIds = _records.map((row) => row['id']?.toString() ?? '').toSet();
+          _selectedUsers.removeWhere((id) => !visibleIds.contains(id));
+        });
       }
     } catch (error) {
       if (mounted) setState(() => _error = error.toString());
     } finally {
       if (mounted) setState(() => _loading = false);
     }
+  }
+
+  Future<void> _bulkUserAction(String action) async {
+    if (_bulkBusy || _selectedUsers.isEmpty) return;
+    final ids = _selectedUsers.toList(growable: false);
+    final label = switch (action) {
+      'block' => 'заблокировать',
+      'unblock' => 'разблокировать',
+      _ => 'подтвердить email у',
+    };
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: _panel,
+        title: const Text('Массовое действие'),
+        content: Text('Вы действительно хотите $label ${ids.length} клиент(ов)? Операция будет выполнена отдельно для каждого выбранного клиента.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Подтвердить')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() => _bulkBusy = true);
+    var succeeded = 0;
+    final failures = <String>[];
+    final api = AdminApi(widget.token);
+    for (final id in ids) {
+      try {
+        final endpoint = switch (action) {
+          'block' => 'block',
+          'unblock' => 'unblock',
+          _ => 'verify',
+        };
+        await api.postData('/api/admin/mobile/users/$id/$endpoint', <String, dynamic>{});
+        succeeded++;
+      } catch (e) {
+        failures.add('#$id: $e');
+      }
+    }
+    if (!mounted) return;
+    setState(() {
+      _bulkBusy = false;
+      _selectedUsers.clear();
+    });
+    await _load();
+    if (!mounted) return;
+    final summary = 'Успешно: $succeeded из ${ids.length}' +
+        (failures.isEmpty ? '' : '. Ошибок: ${failures.length}');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      duration: const Duration(seconds: 5),
+      content: Text(summary),
+      action: failures.isEmpty ? null : SnackBarAction(
+        label: 'Детали',
+        onPressed: () => showDialog<void>(
+          context: context,
+          builder: (c) => AlertDialog(
+            backgroundColor: _panel,
+            title: const Text('Ошибки массовой операции'),
+            content: SizedBox(width: 440, child: SingleChildScrollView(
+              child: Text(failures.join('\\n\\n')),
+            )),
+            actions: [TextButton(onPressed: () => Navigator.pop(c), child: const Text('Закрыть'))],
+          ),
+        ),
+      ),
+    ));
+  }
+
+  void _toggleUserSelection(String id) {
+    setState(() {
+      if (!_selectedUsers.add(id)) _selectedUsers.remove(id);
+    });
   }
 
   bool _truthy(dynamic value) => value == true || value == 1 || value?.toString() == '1';
@@ -2041,7 +2126,10 @@ class _ModulePageState extends State<_ModulePage> {
             TextField(
               controller: _search,
               textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _load(),
+              onSubmitted: (_) {
+                setState(() { _offset = 0; _selectedUsers.clear(); });
+                _load();
+              },
               decoration: InputDecoration(
                 hintText: switch (widget.section.keyName) {
                   'users' => 'Поиск по email или ID',
@@ -2069,7 +2157,11 @@ class _ModulePageState extends State<_ModulePage> {
               selected: _userStatus == item.$1,
               onSelected: _loading ? null : (selected) {
                 if (!selected) return;
-                setState(() => _userStatus = item.$1);
+                setState(() {
+                  _userStatus = item.$1;
+                  _offset = 0;
+                  _selectedUsers.clear();
+                });
                 _load();
               },
             )).toList()),
@@ -2102,6 +2194,56 @@ class _ModulePageState extends State<_ModulePage> {
               ),
             ),
           ],
+          if (widget.section.keyName == 'users' && _records.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            Card(
+              color: _panel,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Expanded(child: Text(
+                      _selectedUsers.isEmpty ? 'Выбор клиентов' : 'Выбрано: ${_selectedUsers.length}',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    )),
+                    TextButton(
+                      onPressed: _bulkBusy ? null : () => setState(() {
+                        if (_selectedUsers.length == _records.length) {
+                          _selectedUsers.clear();
+                        } else {
+                          _selectedUsers
+                            ..clear()
+                            ..addAll(_records.map((row) => row['id']?.toString() ?? '')
+                                .where((id) => id.isNotEmpty));
+                        }
+                      }),
+                      child: Text(_selectedUsers.length == _records.length ? 'Снять выбор' : 'Выбрать страницу'),
+                    ),
+                  ]),
+                  if (_selectedUsers.isNotEmpty) Wrap(spacing: 8, runSpacing: 8, children: [
+                    FilledButton.tonalIcon(
+                      onPressed: _bulkBusy ? null : () => _bulkUserAction('block'),
+                      icon: const Icon(Icons.block), label: const Text('Заблокировать'),
+                    ),
+                    FilledButton.tonalIcon(
+                      onPressed: _bulkBusy ? null : () => _bulkUserAction('unblock'),
+                      icon: const Icon(Icons.lock_open), label: const Text('Разблокировать'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _bulkBusy ? null : () => _bulkUserAction('verify'),
+                      icon: const Icon(Icons.verified_outlined), label: const Text('Подтвердить email'),
+                    ),
+                    if (_bulkBusy) const SizedBox(
+                      width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  ]),
+                  const SizedBox(height: 4),
+                  const Text('Действия выполняются последовательно через защищённый API; ошибки отдельных клиентов не прерывают всю операцию.',
+                    style: TextStyle(color: _muted, fontSize: 11)),
+                ]),
+              ),
+            ),
+          ],
           if (_loading) const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: LinearProgressIndicator(),
@@ -2120,13 +2262,40 @@ class _ModulePageState extends State<_ModulePage> {
               padding: EdgeInsets.symmetric(vertical: 36),
               child: Center(child: Text('Записей пока нет')),
             ),
+          if (_hasReadApi && !_loading && _error == null && widget.section.keyName != 'audit') ...[
+            const SizedBox(height: 14),
+            Row(children: [
+              Expanded(child: Text('Показано ${_records.length} из $_total',
+                style: const TextStyle(color: _muted, fontSize: 12))),
+              IconButton(
+                tooltip: 'Предыдущая страница',
+                onPressed: _offset <= 0 || _loading ? null : () {
+                  setState(() { _offset = (_offset - _pageSize).clamp(0, 1 << 30); });
+                  _load();
+                },
+                icon: const Icon(Icons.chevron_left),
+              ),
+              IconButton(
+                tooltip: 'Следующая страница',
+                onPressed: _loading || _offset + _records.length >= _total ? null : () {
+                  setState(() => _offset += _pageSize);
+                  _load();
+                },
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ]),
+          ],
           ..._records.map((row) => Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Card(
               child: ListTile(
                 contentPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
-                onTap: {'users', 'subscriptions', 'payments'}.contains(widget.section.keyName)
-                    ? () => _openRecord(row) : null,
+                onTap: widget.section.keyName == 'users' && _selectedUsers.isNotEmpty
+                    ? () => _toggleUserSelection(row['id']?.toString() ?? '')
+                    : {'users', 'subscriptions', 'payments'}.contains(widget.section.keyName)
+                        ? () => _openRecord(row) : null,
+                onLongPress: widget.section.keyName == 'users'
+                    ? () => _toggleUserSelection(row['id']?.toString() ?? '') : null,
                 leading: Container(
                   width: 42,
                   height: 42,
@@ -2152,11 +2321,17 @@ class _ModulePageState extends State<_ModulePage> {
                   child: Text(_subtitle(row), maxLines: 2, overflow: TextOverflow.ellipsis,
                     style: const TextStyle(color: _muted, fontSize: 11, height: 1.35)),
                 ),
-                trailing: _trailing(row) == null
-                    ? ({'users', 'subscriptions', 'payments'}.contains(widget.section.keyName)
-                        ? const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _muted) : null)
-                    : Text(_trailing(row)!,
-                        style: const TextStyle(color: _accent, fontWeight: FontWeight.w800)),
+                trailing: widget.section.keyName == 'users'
+                    ? _selectedUsers.isNotEmpty
+                        ? Checkbox(
+                            value: _selectedUsers.contains(row['id']?.toString() ?? ''),
+                            onChanged: _bulkBusy ? null : (_) => _toggleUserSelection(row['id']?.toString() ?? ''),
+                          )
+                        : Text(_trailing(row)!, style: const TextStyle(color: _accent, fontWeight: FontWeight.w800))
+                    : _trailing(row) == null
+                        ? ({'subscriptions', 'payments'}.contains(widget.section.keyName)
+                            ? const Icon(Icons.arrow_forward_ios_rounded, size: 14, color: _muted) : null)
+                        : Text(_trailing(row)!, style: const TextStyle(color: _accent, fontWeight: FontWeight.w800)),
               ),
             ),
           )),
