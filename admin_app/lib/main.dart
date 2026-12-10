@@ -862,7 +862,8 @@ class _OverviewPageState extends State<OverviewPage> {
               crossAxisCount: MediaQuery.sizeOf(context).width > 900 ? 4 : 2,
               crossAxisSpacing: 12,
               mainAxisSpacing: 12,
-              childAspectRatio: 1.25,
+              // Fixed card height prevents RenderFlex overflow on compact phones.
+              mainAxisExtent: 140,
             ),
             itemBuilder: (context, i) {
               final item = cards[i];
@@ -937,11 +938,19 @@ class _StatCard extends StatelessWidget {
           const Icon(Icons.north_east_rounded, color: Color(0xFF63758D), size: 15),
         ]),
         const Spacer(),
-        Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.5)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: -.5)),
+        ),
         const SizedBox(height: 3),
-        Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w600)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w600)),
+        ),
       ]),
     );
   }
@@ -2174,7 +2183,7 @@ class _ModulePageState extends State<_ModulePage> {
               },
               decoration: InputDecoration(
                 hintText: switch (widget.section.keyName) {
-                  'users' => 'Поиск по email или ID',
+                  'users' => 'Email, ID пользователя или ID пробного доступа',
                   'payments' => 'Поиск по email, Telegram, ID или транзакции',
                   _ => 'Поиск по email, Telegram или Remnawave username',
                 },
