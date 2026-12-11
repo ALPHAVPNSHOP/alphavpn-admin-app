@@ -640,6 +640,7 @@ class _AdminHomeState extends State<AdminHome> {
 
     final selected = await showDialog<Map<String, dynamic>>(
       context: context,
+      barrierDismissible: false,
       builder: (dialogContext) => StatefulBuilder(
         builder: (dialogContext, setDialogState) => AlertDialog(
           backgroundColor: _panel,
@@ -692,7 +693,7 @@ class _AdminHomeState extends State<AdminHome> {
             ]),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть')),
+            TextButton(onPressed: loading ? null : () => Navigator.pop(dialogContext), child: const Text('Закрыть')),
             FilledButton(
               onPressed: loading ? null : () => runSearch(setDialogState),
               child: const Text('Найти'),
@@ -984,6 +985,7 @@ class _OverviewPageState extends State<OverviewPage> {
     final paidOrders = num.tryParse(orders['paid']?.toString() ?? '') ?? 0;
     final paidRatio = totalOrders > 0 ? (paidOrders / totalOrders).clamp(0.0, 1.0) : 0.0;
     final paidPercent = (paidRatio * 100).round();
+    final apiConnected = _data != null && _error == null;
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -1020,17 +1022,18 @@ class _OverviewPageState extends State<OverviewPage> {
                 fontSize: 25, fontWeight: FontWeight.w900, letterSpacing: -.5,
               )),
               const SizedBox(height: 6),
-              Text(_error == null ? 'Показатели загружаются напрямую из административного API.' :
-                'Нет соединения с API. Проверьте подключение и повторите запрос.',
+              Text(apiConnected ? 'Показатели получены из административного API.' :
+                _error != null ? 'Нет соединения с API. Проверьте подключение и повторите запрос.' :
+                'Устанавливаем защищённое соединение с административным API.',
                 style: const TextStyle(color: Color(0xFFB7C7D9), height: 1.4)),
               const SizedBox(height: 15),
               Row(children: [
-                Icon(_error == null ? Icons.shield_outlined : Icons.warning_amber_rounded,
-                  size: 15, color: _error == null ? _accent : const Color(0xFFFFB36B)),
+                Icon(apiConnected ? Icons.shield_outlined : _error != null ? Icons.warning_amber_rounded : Icons.sync_rounded,
+                  size: 15, color: apiConnected ? _accent : const Color(0xFFFFB36B)),
                 const SizedBox(width: 7),
-                Text(_error == null ? 'ЗАЩИЩЁННАЯ АДМИН-СЕССИЯ' : 'ТРЕБУЕТСЯ ПРОВЕРКА СОЕДИНЕНИЯ',
+                Text(apiConnected ? 'API НА СВЯЗИ' : _error != null ? 'НЕТ СОЕДИНЕНИЯ С API' : 'ПОДКЛЮЧЕНИЕ К API',
                   style: TextStyle(fontSize: 9, letterSpacing: 1.1,
-                    color: _error == null ? _accent : const Color(0xFFFFB36B),
+                    color: apiConnected ? _accent : const Color(0xFFFFB36B),
                     fontWeight: FontWeight.w900)),
               ]),
             ]),
@@ -1638,6 +1641,19 @@ class _TicketDetailState extends State<_TicketDetail> {
   }
 
   Future<void> _close() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: _panel,
+        title: const Text('Закрыть обращение?'),
+        content: const Text('После закрытия клиентское обращение будет помечено как завершённое.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: const Text('Закрыть тикет')),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
     setState(() => _busy = true);
     try {
       await AdminApi(widget.token).postData('$_path/close', {});
