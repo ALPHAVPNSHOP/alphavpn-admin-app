@@ -484,6 +484,7 @@ class AdminHome extends StatefulWidget {
 
 class _AdminHomeState extends State<AdminHome> {
   int _index = 0;
+  final Map<String, String> _sectionQueries = <String, String>{};
   static const _sections = [
     AdminSection('Обзор', Icons.grid_view_rounded, 'overview'),
     AdminSection('Пользователи', Icons.people_alt_outlined, 'users'),
@@ -587,6 +588,130 @@ class _AdminHomeState extends State<AdminHome> {
     if (selected != null && mounted) setState(() => _index = selected);
   }
 
+
+  Future<void> _showGlobalSearch() async {
+    final controller = TextEditingController();
+    var loading = false;
+    String? error;
+    final results = <Map<String, dynamic>>[];
+    Future<void> runSearch(StateSetter setDialogState) async {
+      final query = controller.text.trim();
+      if (query.isEmpty) {
+        setDialogState(() => error = 'Введите поисковый запрос.');
+        return;
+      }
+      setDialogState(() { loading = true; error = null; results.clear(); });
+      try {
+        final api = AdminApi(widget.token);
+        final encoded = Uri(queryParameters: {'q_': query, 'limit': '8', 'offset': '0'}).query;
+        const targets = <(int, String, String)>[
+          (1, 'users', '/api/admin/mobile/users'),
+          (2, 'subscriptions', '/api/admin/mobile/subscriptions'),
+          (3, 'payments', '/api/admin/mobile/orders'),
+        ];
+        for (final target in targets) {
+          final data = await api.get('${target.$3}?$encoded');
+          final raw = data['items'];
+          if (raw is List) {
+            for (final value in raw.whereType<Map>().take(8)) {
+              final row = Map<String, dynamic>.from(value);
+              final id = row['id']?.toString() ?? '';
+              final title = row['email']?.toString() ??
+                  row['username']?.toString() ??
+                  row['remnawave_username']?.toString() ??
+                  '${target.$2 == 'payments' ? 'Заказ' : 'Запись'} #$id';
+              final detail = [
+                if (id.isNotEmpty) 'ID: $id',
+                if (row['status'] != null) 'Статус: ${row['status']}',
+                if (row['created_at'] != null) row['created_at'].toString(),
+              ].join(' · ');
+              results.add({'index': target.$1, 'title': title,
+                'subtitle': detail.isEmpty ? target.$2 : detail});
+            }
+          }
+        }
+        if (results.isEmpty) error = 'Ничего не найдено.';
+      } catch (e) {
+        error = 'Ошибка поиска: $e';
+      } finally {
+        setDialogState(() => loading = false);
+      }
+    }
+
+    final selected = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Глобальный поиск'),
+          content: SizedBox(
+            width: 480,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              TextField(
+                controller: controller,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                onSubmitted: (_) => runSearch(setDialogState),
+                decoration: const InputDecoration(
+                  prefixIcon: Icon(Icons.search_rounded),
+                  hintText: 'Email, ID клиента, подписки или заказа',
+                ),
+              ),
+              const SizedBox(height: 12),
+              if (loading) const LinearProgressIndicator(),
+              if (error != null) Align(
+                alignment: Alignment.centerLeft,
+                child: Text(error!, style: const TextStyle(color: Color(0xFFFF8292))),
+              ),
+              if (!loading && results.isNotEmpty)
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: results.length,
+                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    itemBuilder: (context, index) {
+                      final item = results[index];
+                      return ListTile(
+                        dense: true,
+                        leading: Icon(_sections[item['index'] as int].icon, color: _accent),
+                        title: Text(item['title']?.toString() ?? 'Запись'),
+                        subtitle: Text(item['subtitle']?.toString() ?? ''),
+                        onTap: () => Navigator.pop(dialogContext, {
+                          'index': item['index'], 'query': controller.text.trim(),
+                        }),
+                      );
+                    },
+                  ),
+                ),
+              if (!loading && results.isEmpty && error == null)
+                const Padding(
+                  padding: EdgeInsets.only(top: 12),
+                  child: Text('Введите запрос и нажмите «Найти».', style: TextStyle(color: _muted)),
+                ),
+            ]),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Закрыть')),
+            FilledButton(
+              onPressed: loading ? null : () => runSearch(setDialogState),
+              child: const Text('Найти'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (selected != null && mounted) {
+      final index = selected['index'] as int;
+      final query = selected['query']?.toString() ?? '';
+      setState(() {
+        _sectionQueries[_sections[index].keyName] = query;
+        _index = index;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final section = _sections[_index];
@@ -646,6 +771,11 @@ class _AdminHomeState extends State<AdminHome> {
                   fontWeight: FontWeight.w900, color: _accent)),
               ]),
             ),
+          IconButton(
+            tooltip: 'Глобальный поиск',
+            onPressed: _showGlobalSearch,
+            icon: const Icon(Icons.search_rounded),
+          ),
           IconButton(
             tooltip: 'Выйти из панели',
             onPressed: widget.onLogout,
@@ -763,7 +893,7 @@ class _AdminHomeState extends State<AdminHome> {
                         ? SupportPage(key: const ValueKey('support'), token: widget.token)
                         : {'servers', 'notifications', 'settings'}.contains(section.keyName)
                             ? _StatusPage(key: ValueKey(section.keyName), section: section, token: widget.token)
-                            : _ModulePage(key: ValueKey(section.keyName), section: section, token: widget.token),
+                            : _ModulePage(key: ValueKey(section.keyName), section: section, token: widget.token, initialQuery: _sectionQueries[section.keyName]),
               ),
             ),
           ],
@@ -1573,9 +1703,10 @@ class _TicketDetailState extends State<_TicketDetail> {
 }
 
 class _ModulePage extends StatefulWidget {
-  const _ModulePage({required this.section, required this.token, super.key});
+  const _ModulePage({required this.section, required this.token, this.initialQuery, super.key});
   final AdminSection section;
   final String token;
+  final String? initialQuery;
 
   @override
   State<_ModulePage> createState() => _ModulePageState();
@@ -1603,16 +1734,17 @@ class _ModulePageState extends State<_ModulePage> {
     'users': 'Список клиентов из административной базы.',
     'subscriptions': 'Подписки, связанные с пользователями Remnawave.',
     'payments': 'Заказы и статусы оплат. Изменение платежей отключено.',
-    'servers': 'Управление VPN-узлами будет подключено отдельным безопасным API.',
-    'support': 'Обращения поддержки будут подключены отдельным API.',
-    'notifications': 'Уведомления будут подключены отдельным API.',
+    'servers': 'Состояние backend, базы данных и локальных ресурсов сервера.',
+    'support': 'Очередь обращений, переписка, ответы и закрытие тикетов.',
+    'notifications': 'Состояние настроенных каналов доставки. Отправка push не подключена.',
     'audit': 'История административных действий.',
-    'settings': 'Настройки приложения будут подключены отдельным API.',
+    'settings': 'Статусы интеграций и безопасные числовые настройки из серверного белого списка.',
   };
 
   @override
   void initState() {
     super.initState();
+    _search.text = widget.initialQuery ?? '';
     if (_hasReadApi) _load();
   }
 
