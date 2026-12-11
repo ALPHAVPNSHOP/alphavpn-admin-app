@@ -53,3 +53,12 @@ GitHub Actions автоматически выполняет analyze, widget tes
 - Deep graphite background with mint, electric-blue and violet ambient lighting.
 - Refined glass-style surfaces, stronger hierarchy, adaptive spacing and high-contrast controls.
 - Existing server-backed admin features and API contracts are preserved; payment operations remain read-only and destructive actions retain confirmation flows.
+
+
+## Ultra v5 — Command Center
+
+- Mobile command center with a dedicated all-sections launcher instead of hiding important tools in a cramped bottom bar.
+- Dashboard shortcuts to every existing admin module: users, subscriptions, payments, VPN nodes, support, notifications, audit and settings.
+- Unified visual hierarchy for module headers, descriptions and refresh controls.
+- Existing API contracts, authentication and server-side authorization remain unchanged. No mock data or new backend endpoints were introduced.
+- Payments remain read-only; server and notification controls remain limited to capabilities exposed by the current API.
