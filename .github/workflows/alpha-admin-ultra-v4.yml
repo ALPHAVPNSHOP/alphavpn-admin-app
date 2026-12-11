@@ -1,9 +1,10 @@
-name: AlphaVPN Admin Ultra v4 CI
+name: AlphaVPN Admin Ultra v5 CI
 
 on:
   push:
     branches:
       - admin/ultra-v4-redesign-20261212
+      - admin/ultra-v5-command-center-20261212
     paths:
       - "admin_app/**"
       - ".github/workflows/alpha-admin-ultra-v4.yml"
@@ -66,7 +67,7 @@ jobs:
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AlphaVPN-Admin-Ultra-v4-universal
+          name: AlphaVPN-Admin-Ultra-v5-universal
           path: admin_app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 30
