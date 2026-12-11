@@ -508,22 +508,79 @@ class _AdminHomeState extends State<AdminHome> {
     const indexes = [3, 5, 6, 7, 8];
     final selected = await showModalBottomSheet<int>(
       context: context,
-      backgroundColor: _panel,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          children: [
-            const ListTile(title: Text('Дополнительные разделы')),
-            ...indexes.map((index) {
-              final section = _sections[index];
-              return ListTile(
-                leading: Icon(section.icon, color: _accent),
-                title: Text(section.title),
-                onTap: () => Navigator.pop(context, index),
-              );
-            }),
-          ],
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => FractionallySizedBox(
+        heightFactor: .82,
+        child: Container(
+          decoration: BoxDecoration(
+            color: _panel,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border.all(color: _accent.withValues(alpha: .16)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: Container(
+                  width: 42, height: 4, margin: const EdgeInsets.only(top: 12, bottom: 18),
+                  decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(9)),
+                )),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 0, 20, 5),
+                  child: Text('ЦЕНТР УПРАВЛЕНИЯ', style: TextStyle(
+                    color: _accent, fontSize: 10, letterSpacing: 2, fontWeight: FontWeight.w900,
+                  )),
+                ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20),
+                  child: Text('Все разделы панели', style: TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(20, 7, 20, 16),
+                  child: Text('Быстрый доступ к инструментам AlphaVPN', style: TextStyle(color: _muted, fontSize: 12)),
+                ),
+                Expanded(
+                  child: GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 1.65,
+                    ),
+                    itemCount: indexes.length,
+                    itemBuilder: (context, i) {
+                      final index = indexes[i];
+                      final item = _sections[index];
+                      final selected = _index == index;
+                      return Material(
+                        color: selected ? _accent.withValues(alpha: .13) : _panel2,
+                        borderRadius: BorderRadius.circular(18),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: () => Navigator.pop(sheetContext, index),
+                          child: Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: selected ? _accent.withValues(alpha: .45) : Colors.white.withValues(alpha: .06)),
+                            ),
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                              Icon(item.icon, color: _accent, size: 23),
+                              Row(children: [
+                                Expanded(child: Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800))),
+                                const Icon(Icons.arrow_forward_rounded, color: _muted, size: 15),
+                              ]),
+                            ]),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
@@ -697,7 +754,11 @@ class _AdminHomeState extends State<AdminHome> {
                 switchInCurve: Curves.easeOutCubic,
                 switchOutCurve: Curves.easeInCubic,
                 child: _index == 0
-                    ? OverviewPage(key: const ValueKey('overview'), token: widget.token)
+                    ? OverviewPage(
+                        key: const ValueKey('overview'),
+                        token: widget.token,
+                        onNavigate: (index) => setState(() => _index = index),
+                      )
                     : section.keyName == 'support'
                         ? SupportPage(key: const ValueKey('support'), token: widget.token)
                         : {'servers', 'notifications', 'settings'}.contains(section.keyName)
@@ -741,8 +802,9 @@ class AdminSection {
 }
 
 class OverviewPage extends StatefulWidget {
-  const OverviewPage({required this.token, super.key});
+  const OverviewPage({required this.token, required this.onNavigate, super.key});
   final String token;
+  final ValueChanged<int> onNavigate;
 
   @override
   State<OverviewPage> createState() => _OverviewPageState();
@@ -941,6 +1003,30 @@ class _OverviewPageState extends State<OverviewPage> {
               ),
             ),
           ],
+          const SizedBox(height: 22),
+          Row(children: [
+            const Expanded(child: Text('Быстрый доступ', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900))),
+            Text('ИНСТРУМЕНТЫ', style: TextStyle(color: _muted.withValues(alpha: .8), fontSize: 9, letterSpacing: 1.4, fontWeight: FontWeight.w900)),
+          ]),
+          const SizedBox(height: 11),
+          GridView.count(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            crossAxisCount: MediaQuery.sizeOf(context).width > 650 ? 4 : 2,
+            crossAxisSpacing: 10,
+            mainAxisSpacing: 10,
+            childAspectRatio: 2.15,
+            children: [
+              _QuickAction(icon: Icons.people_alt_rounded, title: 'Клиенты', subtitle: 'Поиск и управление', onTap: () => widget.onNavigate(1)),
+              _QuickAction(icon: Icons.vpn_key_rounded, title: 'Подписки', subtitle: 'Доступы и лимиты', onTap: () => widget.onNavigate(2)),
+              _QuickAction(icon: Icons.payments_rounded, title: 'Платежи', subtitle: 'История операций', onTap: () => widget.onNavigate(3)),
+              _QuickAction(icon: Icons.dns_rounded, title: 'VPN-серверы', subtitle: 'Состояние узлов', onTap: () => widget.onNavigate(4)),
+              _QuickAction(icon: Icons.support_agent_rounded, title: 'Поддержка', subtitle: 'Обращения клиентов', onTap: () => widget.onNavigate(5)),
+              _QuickAction(icon: Icons.notifications_active_outlined, title: 'Уведомления', subtitle: 'Каналы и статусы', onTap: () => widget.onNavigate(6)),
+              _QuickAction(icon: Icons.manage_search_rounded, title: 'Аудит', subtitle: 'Журнал действий', onTap: () => widget.onNavigate(7)),
+              _QuickAction(icon: Icons.tune_rounded, title: 'Настройки', subtitle: 'Параметры системы', onTap: () => widget.onNavigate(8)),
+            ],
+          ),
           if (_data?['recent'] is List && (_data!['recent'] as List).isNotEmpty) ...[
             const SizedBox(height: 22),
             const Text('Последние заказы',
@@ -966,6 +1052,45 @@ class _OverviewPageState extends State<OverviewPage> {
       ),
     );
   }
+}
+
+class _QuickAction extends StatelessWidget {
+  const _QuickAction({required this.icon, required this.title, required this.subtitle, required this.onTap});
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: _panel,
+    borderRadius: BorderRadius.circular(17),
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(17),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(17),
+          border: Border.all(color: Colors.white.withValues(alpha: .07)),
+        ),
+        child: Row(children: [
+          Container(
+            width: 38, height: 38,
+            decoration: BoxDecoration(color: _accent.withValues(alpha: .11), borderRadius: BorderRadius.circular(12)),
+            child: Icon(icon, color: _accent, size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 3),
+            Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9, color: _muted)),
+          ])),
+          const Icon(Icons.chevron_right_rounded, size: 17, color: _muted),
+        ]),
+      ),
+    ),
+  );
 }
 
 class _StatCard extends StatelessWidget {
@@ -2224,19 +2349,51 @@ class _ModulePageState extends State<_ModulePage> {
       child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          Container(
+            padding: const EdgeInsets.all(17),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft, end: Alignment.bottomRight,
+                colors: [Color(0xFF173B42), Color(0xFF17243A), Color(0xFF211F3D)],
+              ),
+              borderRadius: BorderRadius.circular(21),
+              border: Border.all(color: _accent.withValues(alpha: .15)),
+            ),
+            child: Row(children: [
+              Container(
+                width: 46, height: 46,
+                decoration: BoxDecoration(color: _accent.withValues(alpha: .13), borderRadius: BorderRadius.circular(14)),
+                child: Icon(widget.section.icon, color: _accent, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(widget.section.title.toUpperCase(), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, letterSpacing: -.2)),
+                const SizedBox(height: 3),
+                const Text('ЦЕНТР УПРАВЛЕНИЯ ALPHAVPN', style: TextStyle(color: _accent, fontSize: 9, letterSpacing: 1.2, fontWeight: FontWeight.w900)),
+              ])),
+              IconButton(onPressed: _loading ? null : _load, tooltip: 'Обновить', icon: const Icon(Icons.refresh_rounded)),
+            ]),
+          ),
+          const SizedBox(height: 12),
           Row(children: [
-            Icon(widget.section.icon, color: _accent, size: 28),
-            const SizedBox(width: 12),
-            Expanded(child: Text(widget.section.title,
-              style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800))),
+            const Spacer(),
             IconButton(onPressed: _records.isEmpty ? null : _copyCurrentCsv,
               icon: const Icon(Icons.file_download_outlined), tooltip: 'Скопировать текущую страницу в CSV'),
             IconButton(onPressed: _loading ? null : _load,
               icon: const Icon(Icons.refresh), tooltip: 'Обновить'),
           ]),
-          const SizedBox(height: 8),
-          Text(_descriptions[widget.section.keyName] ?? '',
-              style: const TextStyle(color: _muted)),
+          Card(
+            color: _panel.withValues(alpha: .78),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 12),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.info_outline_rounded, color: _accent, size: 17),
+                const SizedBox(width: 9),
+                Expanded(child: Text(_descriptions[widget.section.keyName] ?? '',
+                  style: const TextStyle(color: _muted, fontSize: 12, height: 1.4))),
+              ]),
+            ),
+          ),
           if (widget.section.keyName == 'users' ||
               widget.section.keyName == 'payments' ||
               widget.section.keyName == 'subscriptions') ...[
