@@ -64,3 +64,15 @@ GitHub Actions автоматически выполняет analyze, widget tes
 - Search uses existing read-only list endpoints and does not introduce new server routes or mutate records.
 - Existing API contracts, authentication and server-side authorization remain unchanged. No mock data or new backend endpoints were introduced.
 - Payments remain read-only; server and notification controls remain limited to capabilities exposed by the current API.
+
+
+## Ultra v5 reliability pass
+
+- Global search dialog cannot be dismissed while its sequential API requests are still running, preventing late UI updates after disposal.
+- Dashboard connection indicator distinguishes an initial connection attempt, a confirmed API response, and an API error; it no longer displays a green/connected state before the first successful response.
+- Closing a support ticket now requires an explicit confirmation.
+- The global search and all module lists continue to use existing read endpoints. No payment mutation, production server restart, restore, or secret-management operation is exposed by this app.
+
+## Verification boundary
+
+GitHub Actions verifies Dart static analysis, widget tests, APK packaging, and APK signature. These checks do not prove that the live production backend accepts every mobile admin route. Live API compatibility must be verified against the deployed backend separately; this branch does not change the production backend or payment/restore flows.
