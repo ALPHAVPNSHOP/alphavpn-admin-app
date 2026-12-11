@@ -30,10 +30,11 @@ Production base URL по умолчанию: `https://alphavpnshop.ru`. Для �
 
 ## Интерфейс и операции
 
-- Обновлённая адаптивная тёмная панель с отдельной боковой навигацией на широких экранах и нижней навигацией на телефонах.
-- Карточки метрик и состояния построены на фактических ответах API; тестовые значения не подставляются.
-- Действия клиентов и подписок доступны в прокручиваемых диалогах с переносом кнопок на узких экранах. Успех/ошибка каждой операции отображается пользователю.
-- Платежи остаются только для чтения. VPN-серверы и каналы уведомлений остаются только для чтения до появления соответствующих серверных write-endpoints.
+- Адаптивная тёмная панель: боковая навигация на широких экранах, нижняя навигация + центр разделов на телефонах.
+- Карточки метрик и состояния строятся только на фактических ответах API; тестовые значения не подставляются.
+- Действия клиентов и подписок — в диалогах с подтверждением опасных операций. Успех/ошибка каждой операции отображается пользователю.
+- Платежи, VPN-серверы и каналы уведомлений — только чтение до появления соответствующих write-endpoints на backend.
+- Общие UI-компоненты: `GlassCard`, `EmptyStateView`, `ErrorBanner`, `SectionHeader` — единые empty/error состояния по модулям.
 
 ## Сборка и проверки
 
@@ -46,33 +47,38 @@ flutter test
 flutter build apk --debug --dart-define=ALPHA_ADMIN_API_BASE_URL=https://alphavpnshop.ru
 ```
 
-GitHub Actions автоматически выполняет analyze, widget tests и debug APK build при изменениях в этой папке.
-
-## Ultra v4 visual refresh
-
-- Deep graphite background with mint, electric-blue and violet ambient lighting.
-- Refined glass-style surfaces, stronger hierarchy, adaptive spacing and high-contrast controls.
-- Existing server-backed admin features and API contracts are preserved; payment operations remain read-only and destructive actions retain confirmation flows.
-
+GitHub Actions (`alpha-admin-ultra-v4.yml`) выполняет analyze, widget tests, debug APK build и проверку подписи при изменениях в этой папке на ветке `admin/ultra-v5-command-center-20261212`.
 
 ## Ultra v5 — Command Center
 
-- Mobile command center with a dedicated all-sections launcher instead of hiding important tools in a cramped bottom bar.
-- Dashboard shortcuts to every existing admin module: users, subscriptions, payments, VPN nodes, support, notifications, audit and settings.
-- Global search across existing customer, subscription and order list APIs; selecting a result opens its module with the query prefilled.
-- Unified visual hierarchy for module headers, descriptions and refresh controls.
-- Search uses existing read-only list endpoints and does not introduce new server routes or mutate records.
-- Existing API contracts, authentication and server-side authorization remain unchanged. No mock data or new backend endpoints were introduced.
+- Mobile command center с launcher всех разделов вместо перегруженного bottom bar.
+- Dashboard shortcuts ко всем существующим модулям.
+- Глобальный поиск по существующим list API (users / subscriptions / orders).
 - Payments remain read-only; server and notification controls remain limited to capabilities exposed by the current API.
 
+## Ultra v5 reliability + shared UI pass
 
-## Ultra v5 reliability pass
+- Global search dialog не закрывается, пока идут последовательные API-запросы.
+- Индикатор соединения на dashboard различает: попытку, успешный ответ и ошибку API.
+- Закрытие тикета поддержки требует явного подтверждения.
+- Единые empty/error баннеры и glass-карточки для списков и поддержки.
+- Расширенные widget-тесты: login, empty/error UI, theme widgets, exception model.
 
-- Global search dialog cannot be dismissed while its sequential API requests are still running, preventing late UI updates after disposal.
-- Dashboard connection indicator distinguishes an initial connection attempt, a confirmed API response, and an API error; it no longer displays a green/connected state before the first successful response.
-- Closing a support ticket now requires an explicit confirmation.
-- The global search and all module lists continue to use existing read endpoints. No payment mutation, production server restart, restore, or secret-management operation is exposed by this app.
+## Backend gaps (не реализовано в приложении намеренно)
+
+Требуют серверной поддержки до появления в UI:
+
+| Функция | Причина |
+|---------|---------|
+| Изменение статуса/суммы платежа | Нет безопасного mobile write API; платежи read-only |
+| Перезапуск VPN-узлов / restore | Опасные production-операции; endpoints не предоставляются mobile admin |
+| Push / массовая рассылка уведомлений | Backend возвращает только статусы каналов; `push: false` |
+| Управление секретами (SMTP, tokens) | Secrets не отдаются клиенту; `secrets_exposed: false` |
+| Пагинация support tickets offset | Список использует limit; offset есть в extension-скрипте, клиент может расширить при необходимости |
+| Live WebSocket метрики | Нет mobile realtime API |
+
+Для тестового окружения расширения endpoints описаны в `tools/apply_backend_mobile_extensions.py` (только тестовая копия backend, не production).
 
 ## Verification boundary
 
-GitHub Actions verifies Dart static analysis, widget tests, APK packaging, and APK signature. These checks do not prove that the live production backend accepts every mobile admin route. Live API compatibility must be verified against the deployed backend separately; this branch does not change the production backend or payment/restore flows.
+GitHub Actions проверяет static analysis, widget tests, упаковку APK и подпись. Это **не** доказывает, что live production backend принимает каждый mobile admin route. Совместимость с production API нужно подтверждать отдельно с валидными admin-credentials. Эта ветка не меняет production backend, платежи Platega, webhook или механизмы restore.
