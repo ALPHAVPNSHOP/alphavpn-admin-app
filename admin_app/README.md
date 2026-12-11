@@ -47,3 +47,9 @@ flutter build apk --debug --dart-define=ALPHA_ADMIN_API_BASE_URL=https://alphavp
 ```
 
 GitHub Actions автоматически выполняет analyze, widget tests и debug APK build при изменениях в этой папке.
+
+## Ultra v4 visual refresh
+
+- Deep graphite background with mint, electric-blue and violet ambient lighting.
+- Refined glass-style surfaces, stronger hierarchy, adaptive spacing and high-contrast controls.
+- Existing server-backed admin features and API contracts are preserved; payment operations remain read-only and destructive actions retain confirmation flows.
