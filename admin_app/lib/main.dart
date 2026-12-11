@@ -12,11 +12,13 @@ const _apiBase = String.fromEnvironment(
   defaultValue: 'https://alphavpnshop.ru',
 );
 
-const _bg = Color(0xFF080D18);
-const _panel = Color(0xFF111A2B);
-const _panel2 = Color(0xFF17243A);
-const _accent = Color(0xFF52E0B8);
-const _muted = Color(0xFF91A2BA);
+const _bg = Color(0xFF060912);
+const _panel = Color(0xFF0D1524);
+const _panel2 = Color(0xFF142238);
+const _accent = Color(0xFF62F5CF);
+const _muted = Color(0xFF9BAFC8);
+const _accentBlue = Color(0xFF6F9FFF);
+const _accentViolet = Color(0xFFB18CFF);
 
 void main() => runApp(const AlphaAdminApp());
 
@@ -30,6 +32,9 @@ class AlphaAdminApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         brightness: Brightness.dark,
+        fontFamily: 'Roboto',
+        visualDensity: VisualDensity.adaptivePlatformDensity,
+        splashFactory: InkSparkle.splashFactory,
         useMaterial3: true,
         scaffoldBackgroundColor: _bg,
         colorScheme: const ColorScheme.dark(
@@ -44,15 +49,15 @@ class AlphaAdminApp extends StatelessWidget {
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: false,
-          titleTextStyle: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+          titleTextStyle: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, letterSpacing: -.25, color: Colors.white),
         ),
         cardTheme: CardThemeData(
           color: _panel,
           elevation: 0,
           margin: EdgeInsets.zero,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: Colors.white.withValues(alpha: .065)),
+            borderRadius: BorderRadius.circular(22),
+            side: BorderSide(color: _accent.withValues(alpha: .075)),
           ),
         ),
         dividerTheme: DividerThemeData(color: Colors.white.withValues(alpha: .08), thickness: 1),
@@ -85,20 +90,27 @@ class AlphaAdminApp extends StatelessWidget {
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: _panel2,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 17, vertical: 17),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(17),
             borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: BorderSide(color: Colors.white.withValues(alpha: .07)),
+            borderRadius: BorderRadius.circular(17),
+            borderSide: BorderSide(color: _accent.withValues(alpha: .09)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
             borderSide: const BorderSide(color: _accent, width: 1.2),
           ),
         ),
+      ),
+      builder: (context, child) => Stack(
+        fit: StackFit.expand,
+        children: [
+          const _AmbientGlow(),
+          if (child != null) child,
+        ],
       ),
       home: const AppGate(),
     );
@@ -2367,4 +2379,58 @@ class _ModulePageState extends State<_ModulePage> {
       ),
     );
   }
+}
+
+class _AmbientGlow extends StatelessWidget {
+  const _AmbientGlow();
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: Stack(
+      children: [
+        Positioned(
+          top: -150,
+          right: -120,
+          child: Container(
+            width: 360,
+            height: 360,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [_accentBlue.withValues(alpha: .11), Colors.transparent],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: -180,
+          left: -150,
+          child: Container(
+            width: 420,
+            height: 420,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [_accent.withValues(alpha: .075), Colors.transparent],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: 220,
+          left: -190,
+          child: Container(
+            width: 300,
+            height: 300,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: [_accentViolet.withValues(alpha: .055), Colors.transparent],
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }
