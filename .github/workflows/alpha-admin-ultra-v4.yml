@@ -7,6 +7,7 @@ on:
     paths:
       - "admin_app/**"
       - ".github/workflows/alpha-admin-ultra-v4.yml"
+      - "ci/debug.keystore"
   workflow_dispatch:
 
 permissions:
@@ -37,6 +38,12 @@ jobs:
       - name: Generate Android project
         run: flutter create --platforms=android --org ru.alphavpn --project-name alphavpn_admin .
 
+      - name: Reuse stable debug signing key
+        run: |
+          mkdir -p "$HOME/.android"
+          cp ../ci/debug.keystore "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+
       - name: Resolve dependencies
         run: flutter pub get
 
@@ -46,13 +53,20 @@ jobs:
       - name: Widget tests
         run: flutter test --no-pub
 
-      - name: Build ARM64 debug APK
-        run: flutter build apk --debug --target-platform android-arm64 --dart-define=ALPHA_ADMIN_API_BASE_URL=https://alphavpnshop.ru
+      - name: Build universal debug APK
+        run: flutter build apk --debug --dart-define=ALPHA_ADMIN_API_BASE_URL=https://alphavpnshop.ru
+
+      - name: Verify APK package and signature
+        run: |
+          APK="build/app/outputs/flutter-apk/app-debug.apk"
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/aapt" dump badging "$APK" | head -n 1
+          "$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -n 1)/apksigner" verify "$APK"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AlphaVPN-Admin-Ultra-v4-debug
+          name: AlphaVPN-Admin-Ultra-v4-universal
           path: admin_app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 30
