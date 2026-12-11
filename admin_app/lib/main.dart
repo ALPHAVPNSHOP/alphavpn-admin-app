@@ -788,6 +788,10 @@ class _OverviewPageState extends State<OverviewPage> {
       ('Оплачено заказов', Icons.verified_outlined, orders['paid']),
       ('Выручка', Icons.payments_outlined, orders['revenue']),
     ];
+    final totalOrders = num.tryParse(orders['total']?.toString() ?? '') ?? 0;
+    final paidOrders = num.tryParse(orders['paid']?.toString() ?? '') ?? 0;
+    final paidRatio = totalOrders > 0 ? (paidOrders / totalOrders).clamp(0.0, 1.0) : 0.0;
+    final paidPercent = (paidRatio * 100).round();
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -886,6 +890,57 @@ class _OverviewPageState extends State<OverviewPage> {
               );
             },
           ),
+          if (orders['total'] != null && orders['paid'] != null) ...[
+            const SizedBox(height: 18),
+            Card(
+              color: _panel,
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Конверсия оплат', style: TextStyle(
+                            fontSize: 16, fontWeight: FontWeight.w900,
+                          )),
+                          const SizedBox(height: 6),
+                          Text('$paidOrders из $totalOrders заказов оплачено',
+                            style: const TextStyle(color: _muted, fontSize: 12)),
+                          const SizedBox(height: 8),
+                          Text('$paidPercent% оплаченных заказов', style: const TextStyle(
+                            color: _accent, fontWeight: FontWeight.w900, fontSize: 13,
+                          )),
+                        ],
+                      ),
+                    ),
+                    SizedBox(
+                      width: 76,
+                      height: 76,
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          SizedBox.expand(
+                            child: CircularProgressIndicator(
+                              value: paidRatio.toDouble(),
+                              strokeWidth: 8,
+                              strokeCap: StrokeCap.round,
+                              backgroundColor: _panel2,
+                              color: _accent,
+                            ),
+                          ),
+                          Text('$paidPercent%', style: const TextStyle(
+                            fontWeight: FontWeight.w900, fontSize: 15,
+                          )),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
           if (_data?['recent'] is List && (_data!['recent'] as List).isNotEmpty) ...[
             const SizedBox(height: 22),
             const Text('Последние заказы',
