@@ -36,7 +36,7 @@ class AlphaAdminApp extends StatelessWidget {
         visualDensity: VisualDensity.adaptivePlatformDensity,
         splashFactory: InkSparkle.splashFactory,
         useMaterial3: true,
-        scaffoldBackgroundColor: _bg,
+        scaffoldBackgroundColor: Colors.transparent,
         colorScheme: const ColorScheme.dark(
           primary: _accent,
           secondary: Color(0xFF8A7CFF),
@@ -45,7 +45,7 @@ class AlphaAdminApp extends StatelessWidget {
           error: Color(0xFFFF7185),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: _bg,
+          backgroundColor: Colors.transparent,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           centerTitle: false,
