@@ -59,6 +59,8 @@ GitHub Actions автоматически выполняет analyze, widget tes
 
 - Mobile command center with a dedicated all-sections launcher instead of hiding important tools in a cramped bottom bar.
 - Dashboard shortcuts to every existing admin module: users, subscriptions, payments, VPN nodes, support, notifications, audit and settings.
+- Global search across existing customer, subscription and order list APIs; selecting a result opens its module with the query prefilled.
 - Unified visual hierarchy for module headers, descriptions and refresh controls.
+- Search uses existing read-only list endpoints and does not introduce new server routes or mutate records.
 - Existing API contracts, authentication and server-side authorization remain unchanged. No mock data or new backend endpoints were introduced.
 - Payments remain read-only; server and notification controls remain limited to capabilities exposed by the current API.
