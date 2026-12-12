@@ -22,8 +22,24 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
   Future<void> _fetch() async {
     setState(() { _loading = true; _error = null; });
     try {
-      final result = await Api(widget.token).get('/api/admin/mobile/v2/analytics?days=$_days');
-      if (mounted) setState(() => _data = result is Map ? Map<String, dynamic>.from(result) : {});
+      final result = await Api(widget.token).get('/api/admin/mobile/overview');
+      if (result is! Map) throw const ApiErr('Некорректный ответ API');
+      final orders = result['orders'] is Map ? Map<String, dynamic>.from(result['orders']) : <String, dynamic>{};
+      final users = result['users'] is Map ? Map<String, dynamic>.from(result['users']) : <String, dynamic>{};
+      final byDay = result['by_day'] is List ? (result['by_day'] as List).whereType<Map>().take(_days).toList() : <Map>[];
+      final paid = (orders['paid'] as num?)?.toDouble() ?? 0;
+      final revenueTotal = (orders['revenue'] as num?)?.toDouble() ?? 0;
+      if (mounted) setState(() => _data = {
+        'current': {
+          'revenue': revenueTotal,
+          'paid_orders': paid,
+          'registrations': users['total'] ?? 0,
+          'average_check': paid > 0 ? revenueTotal / paid : 0,
+        },
+        'revenue_by_day': byDay,
+        'registrations_by_day': <Map>[],
+        'top_plans': <Map>[],
+      });
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     } finally {
@@ -99,18 +115,15 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
           ]),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: _metric('Регистрации', '${current['registrations'] ?? 0}', kLilac)),
+            Expanded(child: _metric('Клиенты всего', '${current['registrations'] ?? 0}', kLilac)),
             const SizedBox(width: 8),
             Expanded(child: _metric('Средний чек', _money(current['average_check']), kWarn)),
           ]),
           const SizedBox(height: 12),
-          NeonCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('СРАВНЕНИЕ С ПРЕДЫДУЩИМ ПЕРИОДОМ', style: TextStyle(fontSize: 11, color: kFog, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 8),
-            _compare('Выручка', current['revenue'], previous['revenue'], revenueDelta),
-            _compare('Оплаченные заказы', current['paid_orders'], previous['paid_orders'], null),
-            _compare('Регистрации', current['registrations'], previous['registrations'], null),
-          ])),
+          const NeonCard(child: Text(
+            'Данные загружаются из действующего API Production. Историческое сравнение, регистрации по дням и разбивка по тарифам пока не предоставляются сервером.',
+            style: TextStyle(color: kFog, fontSize: 12),
+          )),
           const SizedBox(height: 16),
           const Text('Выручка по дням', style: TextStyle(fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
