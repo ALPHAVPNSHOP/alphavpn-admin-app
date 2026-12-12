@@ -145,8 +145,8 @@ class _SubsPageState extends State<SubsPage> {
             OutlinedButton(
               onPressed: () async {
                 Navigator.pop(c);
-                final devices = TextEditingController(text: '0');
-                final traffic = TextEditingController(text: '0');
+                final devices = TextEditingController(text: '1');
+                final traffic = TextEditingController(text: '1');
                 final limits = await showDialog<Map<String, int>>(
                   context: context,
                   builder: (d) => AlertDialog(
@@ -154,9 +154,9 @@ class _SubsPageState extends State<SubsPage> {
                     title: const Text('Лимиты подписки'),
                     content: Column(mainAxisSize: MainAxisSize.min, children: [
                       TextField(controller: devices, keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Устройства (0 = без лимита)')),
+                        decoration: const InputDecoration(labelText: 'Устройства (от 1 до 100)')),
                       TextField(controller: traffic, keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'Трафик, ГБ (0 = без лимита)')),
+                        decoration: const InputDecoration(labelText: 'Трафик, ГБ (от 1 до 100000)')),
                     ]),
                     actions: [
                       TextButton(onPressed: () => Navigator.pop(d), child: const Text('Отмена')),
@@ -175,8 +175,8 @@ class _SubsPageState extends State<SubsPage> {
                 devices.dispose();
                 traffic.dispose();
                 if (limits != null) {
-                  if (limits['devices']! < 0 || limits['devices']! > 100 ||
-                      limits['traffic_gb']! < 0 || limits['traffic_gb']! > 100000) {
+                  if (limits['devices']! < 1 || limits['devices']! > 100 ||
+                      limits['traffic_gb']! < 1 || limits['traffic_gb']! > 100000) {
                     if (mounted) toast(context, 'Лимиты вне допустимого диапазона', err: true);
                   } else {
                     await _post(id, 'limits', limits);
