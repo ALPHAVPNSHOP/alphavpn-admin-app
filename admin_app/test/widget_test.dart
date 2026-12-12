@@ -7,14 +7,14 @@ void main() {
   testWidgets('login renders neon branding', (tester) async {
     await tester.pumpWidget(MaterialApp(home: LoginView(onLogin: (_, __) async {})));
     expect(find.text('ADMIN\nNEON'), findsOneWidget);
-    expect(find.text('ENTER'), findsOneWidget);
+    expect(find.text('ВОЙТИ'), findsOneWidget);
   });
 
   testWidgets('empty login blocked', (tester) async {
     await tester.pumpWidget(MaterialApp(home: LoginView(onLogin: (_, __) async {
       fail('should not call');
     })));
-    await tester.tap(find.text('ENTER'));
+    await tester.tap(find.text('ВОЙТИ'));
     await tester.pump();
     expect(find.text('Введите логин и пароль'), findsOneWidget);
   });
