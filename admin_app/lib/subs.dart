@@ -24,6 +24,16 @@ class _SubsPageState extends State<SubsPage> {
   }
 
   @override
+  void didUpdateWidget(covariant SubsPage old) {
+    super.didUpdateWidget(old);
+    if (widget.q != old.q) {
+      _c.text = widget.q ?? '';
+      _off = 0;
+      _fetch();
+    }
+  }
+
+  @override
   void dispose() { _c.dispose(); super.dispose(); }
 
   Future<void> _fetch() async {
