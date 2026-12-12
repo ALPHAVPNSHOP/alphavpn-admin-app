@@ -3,6 +3,7 @@ import 'dart:convert';
 // Flutter's Material library remains the supported stable UI toolkit for this app.
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
@@ -10,9 +11,7 @@ part 'theme_part.dart';
 part 'api_part.dart';
 part 'screens_auth_part.dart';
 part 'screens_home_part.dart';
-part 'widgets_part.dart';
 part 'screens_overview_part.dart';
-part 'screens_overview_cards_part.dart';
 part 'screens_status_support_part.dart';
 part 'screens_module_part.dart';
 part 'glow_part.dart';

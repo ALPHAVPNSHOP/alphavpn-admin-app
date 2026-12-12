@@ -5,11 +5,10 @@ const _apiBase = String.fromEnvironment(
   defaultValue: 'https://alphavpnshop.ru',
 );
 
-const _bg = Color(0xFF05080F);
-const _panel = Color(0xFF0C1422);
-const _panel2 = Color(0xFF131E33);
-const _accent = Color(0xFF5FF0C8);
-const _muted = Color(0xFF93A7C0);
-const _accentBlue = Color(0xFF6B9BFF);
-const _accentViolet = Color(0xFFB08CFF);
-const _warning = Color(0xFFFFC857);
+const _bg = Color(0xFF060912);
+const _panel = Color(0xFF0D1524);
+const _panel2 = Color(0xFF142238);
+const _accent = Color(0xFF62F5CF);
+const _muted = Color(0xFF9BAFC8);
+const _accentBlue = Color(0xFF6F9FFF);
+const _accentViolet = Color(0xFFB18CFF);
