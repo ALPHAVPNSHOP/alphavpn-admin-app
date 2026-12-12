@@ -12,13 +12,25 @@ class _HelpPageState extends State<HelpPage> {
   String? _err;
   List<Map<String, dynamic>> _rows = [];
   String _f = 'all';
+  final _search = TextEditingController();
 
-  String get _path => '/api/admin/mobile/v2/support/tickets?limit=50${_f == 'all' ? '' : '&status=$_f'}';
+  String get _path {
+    final p = <String, String>{'limit': '50'};
+    if (_f != 'all') p['status'] = _f;
+    if (_search.text.trim().isNotEmpty) p['q_'] = _search.text.trim();
+    return '/api/admin/mobile/v2/support/tickets?${Uri(queryParameters: p).query}';
+  }
 
   @override
   void initState() {
     super.initState();
     _fetch();
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
   }
 
   Future<void> _fetch() async {
@@ -74,19 +86,34 @@ class _HelpPageState extends State<HelpPage> {
                 child: const Text('Отправить'),
               ),
               const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: () async {
-                  if (!await ask(context, 'Закрыть обращение?')) return;
-                  try {
-                    await Api(widget.token).post('$path/close');
-                    if (c.mounted) Navigator.pop(c);
-                    await _fetch();
-                  } catch (e) {
-                    if (mounted) toast(context, '$e', err: true);
-                  }
-                },
-                child: const Text('Закрыть'),
-              ),
+              if (t['status']?.toString() == 'closed')
+                OutlinedButton(
+                  onPressed: () async {
+                    if (!await ask(context, 'Открыть обращение повторно?')) return;
+                    try {
+                      await Api(widget.token).post('$path/reopen');
+                      if (c.mounted) Navigator.pop(c);
+                      await _fetch();
+                    } catch (e) {
+                      if (mounted) toast(context, '$e', err: true);
+                    }
+                  },
+                  child: const Text('Переоткрыть обращение'),
+                )
+              else
+                OutlinedButton(
+                  onPressed: () async {
+                    if (!await ask(context, 'Закрыть обращение?')) return;
+                    try {
+                      await Api(widget.token).post('$path/close');
+                      if (c.mounted) Navigator.pop(c);
+                      await _fetch();
+                    } catch (e) {
+                      if (mounted) toast(context, '$e', err: true);
+                    }
+                  },
+                  child: const Text('Закрыть'),
+                ),
             ]),
           ),
         ),
@@ -104,6 +131,18 @@ class _HelpPageState extends State<HelpPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
+          TextField(
+            controller: _search,
+            decoration: InputDecoration(
+              hintText: 'Поиск по номеру, email или теме',
+              suffixIcon: IconButton(
+                onPressed: _fetch,
+                icon: const Icon(Icons.search),
+              ),
+            ),
+            onSubmitted: (_) => _fetch(),
+          ),
+          const SizedBox(height: 10),
           SegmentedButton<String>(
             segments: const [
               ButtonSegment(value: 'all', label: Text('Все')),
