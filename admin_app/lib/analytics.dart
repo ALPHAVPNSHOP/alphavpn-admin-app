@@ -31,17 +31,19 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
       final byDay = result['by_day'] is List ? (result['by_day'] as List).whereType<Map>().take(_days).toList() : <Map>[];
       final paid = (orders['paid'] as num?)?.toDouble() ?? 0;
       final revenueTotal = (orders['revenue'] as num?)?.toDouble() ?? 0;
-      if (mounted) setState(() => _data = {
-        'current': {
-          'revenue': revenueTotal,
-          'paid_orders': paid,
-          'registrations': users['total'] ?? 0,
-          'average_check': paid > 0 ? revenueTotal / paid : 0,
-        },
-        'revenue_by_day': byDay,
-        'registrations_by_day': <Map>[],
-        'top_plans': <Map>[],
-      });
+      if (mounted) {
+        setState(() => _data = {
+          'current': {
+            'revenue': revenueTotal,
+            'paid_orders': paid,
+            'registrations': users['total'] ?? 0,
+            'average_check': paid > 0 ? revenueTotal / paid : 0,
+          },
+          'revenue_by_day': byDay,
+          'registrations_by_day': <Map>[],
+          'top_plans': <Map>[],
+        });
+      }
     } catch (e) {
       if (mounted) setState(() => _error = '$e');
     } finally {
