@@ -141,13 +141,17 @@ async def users(
     limit, offset = max(1, min(limit, 100)), max(0, offset)
     where, params = [], []
     if q_:
-        where.append("(email LIKE ? OR CAST(id AS TEXT) LIKE ?)")
-        params.extend([f"%{q_}%", f"%{q_}%"])
+        where.append("""(email LIKE ? OR CAST(id AS TEXT) LIKE ?
+                        OR EXISTS (SELECT 1 FROM orders o
+                                   WHERE o.user_id=users.id AND o.telegram LIKE ?))""")
+        params.extend([f"%{q_}%", f"%{q_}%", f"%{q_}%"])
     clause = " WHERE " + " AND ".join(where) if where else ""
     total = await q(f"SELECT COUNT(*) n FROM users{clause}", tuple(params), one=True)
     rows = await q(
         f"""SELECT id,email,email_verified,created_at,
-                   (SELECT COUNT(*) FROM orders o WHERE o.user_id=users.id) orders_count
+                   (SELECT COUNT(*) FROM orders o WHERE o.user_id=users.id) orders_count,
+                   (SELECT telegram FROM orders o WHERE o.user_id=users.id
+                    AND telegram IS NOT NULL AND telegram<>'' ORDER BY created_at DESC LIMIT 1) telegram
             FROM users{clause} ORDER BY id DESC LIMIT ? OFFSET ?""",
         tuple(params + [limit, offset]),
     )
