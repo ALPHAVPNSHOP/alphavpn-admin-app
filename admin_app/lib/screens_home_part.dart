@@ -70,6 +70,127 @@ class _AdminHomeState extends State<AdminHome> {
     if (selected != null && mounted) setState(() => _index = selected);
   }
 
+  Future<void> _showGlobalSearch() async {
+    final controller = TextEditingController();
+    var loading = false;
+    String? error;
+    final results = <Map<String, dynamic>>[];
+
+    Future<void> runSearch(StateSetter setDialogState) async {
+      final query = controller.text.trim();
+      if (query.isEmpty) {
+        setDialogState(() => error = 'Введите поисковый запрос.');
+        return;
+      }
+      setDialogState(() {
+        loading = true;
+        error = null;
+        results.clear();
+      });
+      try {
+        final api = AdminApi(widget.token);
+        final encoded = Uri(queryParameters: {'q_': query, 'limit': '8', 'offset': '0'}).query;
+        const targets = <(int, String, String)>[
+          (1, 'users', '/api/admin/mobile/users'),
+          (2, 'subscriptions', '/api/admin/mobile/subscriptions'),
+          (3, 'payments', '/api/admin/mobile/orders'),
+        ];
+        for (final target in targets) {
+          final data = await api.get('${target.$3}?$encoded');
+          final raw = data['items'];
+          if (raw is List) {
+            for (final value in raw.whereType<Map>().take(8)) {
+              final row = Map<String, dynamic>.from(value);
+              final id = row['id']?.toString() ?? '';
+              final title = row['email']?.toString() ??
+                  row['username']?.toString() ??
+                  row['remnawave_username']?.toString() ??
+                  '${target.$2 == 'payments' ? 'Заказ' : 'Запись'} #$id';
+              results.add({
+                'index': target.$1,
+                'query': query,
+                'title': title,
+                'subtitle': id.isEmpty ? target.$2 : 'ID: $id · ${row['status'] ?? ''}',
+              });
+            }
+          }
+        }
+        if (results.isEmpty) error = 'Ничего не найдено.';
+      } catch (e) {
+        error = 'Ошибка поиска: $e';
+      } finally {
+        setDialogState(() => loading = false);
+      }
+    }
+
+    final selected = await showDialog<Map<String, dynamic>>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) => AlertDialog(
+          backgroundColor: _panel,
+          title: const Text('Глобальный поиск'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: controller,
+                  enabled: !loading,
+                  onSubmitted: (_) => loading ? null : runSearch(setDialogState),
+                  decoration: const InputDecoration(
+                    hintText: 'email, username, id…',
+                    prefixIcon: Icon(Icons.search),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (loading) const LinearProgressIndicator(),
+                if (error != null)
+                  Text(error!, style: const TextStyle(color: Color(0xFFFF8292))),
+                if (results.isNotEmpty)
+                  SizedBox(
+                    height: 240,
+                    child: ListView.builder(
+                      itemCount: results.length,
+                      itemBuilder: (_, i) {
+                        final item = results[i];
+                        return ListTile(
+                          dense: true,
+                          title: Text(item['title']?.toString() ?? ''),
+                          subtitle: Text(item['subtitle']?.toString() ?? ''),
+                          onTap: loading ? null : () => Navigator.pop(dialogContext, item),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: loading ? null : () => Navigator.pop(dialogContext),
+              child: const Text('Закрыть'),
+            ),
+            FilledButton(
+              onPressed: loading ? null : () => runSearch(setDialogState),
+              child: const Text('Искать'),
+            ),
+          ],
+        ),
+      ),
+    );
+    controller.dispose();
+    if (selected != null && mounted) {
+      final index = selected['index'] as int? ?? 1;
+      final query = selected['query']?.toString() ?? '';
+      setState(() {
+        _sectionQueries[_sections[index].keyName] = query;
+        _index = index;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final section = _sections[_index];
@@ -103,13 +224,18 @@ class _AdminHomeState extends State<AdminHome> {
                     fontSize: 10, letterSpacing: 2.2, color: _accent, fontWeight: FontWeight.w900,
                   )),
                   Text(section.title, maxLines: 1, overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                      style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                 ],
               ),
             ),
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Глобальный поиск',
+            onPressed: _showGlobalSearch,
+            icon: const Icon(Icons.search_rounded),
+          ),
           IconButton(
             tooltip: 'Выйти',
             onPressed: widget.onLogout,
@@ -150,7 +276,7 @@ class _AdminHomeState extends State<AdminHome> {
                       : {'servers', 'notifications', 'settings'}.contains(section.keyName)
                           ? _StatusPage(key: ValueKey(section.keyName), section: section, token: widget.token)
                           : _ModulePage(
-                              key: ValueKey(section.keyName),
+                              key: ValueKey('${section.keyName}_${_sectionQueries[section.keyName] ?? ''}'),
                               section: section,
                               token: widget.token,
                               initialQuery: _sectionQueries[section.keyName],
