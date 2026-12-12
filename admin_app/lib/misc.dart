@@ -37,12 +37,21 @@ class _MiscPageState extends State<MiscPage> {
               Api(widget.token).get(_path),
               Api(widget.token).get('/api/admin/mobile/v2/diagnostics'),
             ])
-          : await Api(widget.token).get(_path);
+          : widget.kind == 'notifications'
+              ? await Future.wait([
+                  Api(widget.token).get(_path),
+                  Api(widget.token).get('/api/admin/mobile/v2/reconciliation'),
+                ])
+              : await Api(widget.token).get(_path);
       if (!mounted) return;
       if (widget.kind == 'servers' && r is List && r.length == 2) {
         final server = r[0] is Map ? Map<String, dynamic>.from(r[0] as Map) : <String, dynamic>{};
         server['diagnostics'] = r[1] is Map ? Map<String, dynamic>.from(r[1] as Map) : <String, dynamic>{};
         setState(() { _data = server; _list = []; });
+      } else if (widget.kind == 'notifications' && r is List && r.length == 2) {
+        final items = asMaps(r[0]);
+        final anomalies = asMaps(r[1]).map((item) => <String, dynamic>{...item, 'type': 'paid_unprovisioned'});
+        setState(() { _list = [...items, ...anomalies]; _data = null; });
       } else if (widget.kind == 'audit') {
         setState(() { _list = asMaps(r); _data = null; });
       } else if (widget.kind == 'notifications') {
@@ -111,7 +120,13 @@ class _MiscPageState extends State<MiscPage> {
                   Text(
                     widget.kind == 'audit'
                       ? (r['action']?.toString() ?? 'Событие')
-                      : (r['type'] == 'expiring' ? 'Подписка скоро истекает' : r['type'] == 'expired' ? 'Подписка истекла' : 'Платёж ожидает обработки'),
+                      : (r['type'] == 'expiring'
+                        ? 'Подписка скоро истекает'
+                        : r['type'] == 'expired'
+                            ? 'Подписка истекла'
+                            : r['type'] == 'paid_unprovisioned'
+                                ? 'Оплата прошла, VPN не выдан'
+                                : 'Платёж ожидает обработки'),
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(
@@ -123,7 +138,12 @@ class _MiscPageState extends State<MiscPage> {
                   if ((r['detail'] ?? '').toString().isNotEmpty)
                     Text('${r['detail']}', style: const TextStyle(color: kFog, fontSize: 12)),
                   if (widget.kind == 'notifications')
-                    Text('${r['expires_at'] ?? r['created_at'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
+                    Text(
+                      r['type'] == 'paid_unprovisioned'
+                          ? 'Оплачен: ${r['paid_at'] ?? r['created_at'] ?? '—'} · Выдача: ${r['provisioning_status'] ?? 'не указана'}'
+                          : '${r['expires_at'] ?? r['created_at'] ?? ''}',
+                      style: const TextStyle(color: kFog, fontSize: 12),
+                    ),
                 ]),
               ),
             )),
