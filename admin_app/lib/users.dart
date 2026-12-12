@@ -56,7 +56,7 @@ class _UsersPageState extends State<UsersPage> {
   }
 
   Future<void> _act(String id, String action, {bool confirm = false}) async {
-    if (confirm && !await ask(context, 'Подтвердить $action?')) return;
+    if (confirm && !await ask(context, 'Подтвердить действие: ${ruAction(action)}?')) return;
     try {
       await Api(widget.token).post('/api/admin/mobile/users/$id/$action');
       if (mounted) toast(context, 'Выполнено: ${ruAction(action)}');
