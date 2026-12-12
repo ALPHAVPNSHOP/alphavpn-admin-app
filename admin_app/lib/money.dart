@@ -79,7 +79,7 @@ class _MoneyPageState extends State<MoneyPage> {
               child: Row(children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Заказ №${r['id'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text('${r['email'] ?? ''} · ${r['status'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
+                  Text('${r['email'] ?? ''} · ${ruStatus(r['status'])}', style: const TextStyle(color: kFog, fontSize: 12)),
                 ])),
                 Text('${r['amount'] ?? r['sum'] ?? ''}', style: const TextStyle(color: kNeon, fontWeight: FontWeight.w700)),
               ]),
