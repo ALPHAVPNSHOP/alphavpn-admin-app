@@ -47,7 +47,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
       ...registrations.map((r) => 'Регистрации по дням;${r['day']};${r['registrations']};;$_days'),
       ...plans.map((r) => 'Тарифы;${r['plan']};${r['orders']} заказов / ${r['revenue']} ₽;;$_days'),
     ];
-    await Clipboard.setData(ClipboardData(text: lines.join('\\n')));
+    await Clipboard.setData(ClipboardData(text: lines.join('\n')));
     if (mounted) toast(context, 'CSV-отчёт скопирован. Его можно вставить в Excel.');
   }
 
