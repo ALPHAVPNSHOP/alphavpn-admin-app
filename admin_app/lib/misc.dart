@@ -32,9 +32,18 @@ class _MiscPageState extends State<MiscPage> {
   Future<void> _fetch() async {
     setState(() { _load = true; _err = null; });
     try {
-      final r = await Api(widget.token).get(_path);
+      final r = widget.kind == 'servers'
+          ? await Future.wait([
+              Api(widget.token).get(_path),
+              Api(widget.token).get('/api/admin/mobile/v2/diagnostics'),
+            ])
+          : await Api(widget.token).get(_path);
       if (!mounted) return;
-      if (widget.kind == 'audit') {
+      if (widget.kind == 'servers' && r is List && r.length == 2) {
+        final server = r[0] is Map ? Map<String, dynamic>.from(r[0] as Map) : <String, dynamic>{};
+        server['diagnostics'] = r[1] is Map ? Map<String, dynamic>.from(r[1] as Map) : <String, dynamic>{};
+        setState(() { _data = server; _list = []; });
+      } else if (widget.kind == 'audit') {
         setState(() { _list = asMaps(r); _data = null; });
       } else if (widget.kind == 'notifications') {
         setState(() { _list = asMaps(r); _data = null; });
