@@ -39,13 +39,17 @@ class _SubsPageState extends State<SubsPage> {
   Future<void> _fetch() async {
     setState(() { _load = true; _err = null; });
     try {
-      final p = <String, String>{'limit': '$_lim', 'offset': '$_off'};
-      if (_c.text.trim().isNotEmpty) p['q_'] = _c.text.trim();
-      final data = await Api(widget.token).get('/api/admin/mobile/v2/subscriptions?${Uri(queryParameters: p).query}');
+      final data = await Api(widget.token).get('/api/admin/mobile/v2/subscriptions');
+      final query = _c.text.trim().toLowerCase();
+      final all = asMaps(data).where((row) {
+        if (query.isEmpty) return true;
+        return ['id', 'email', 'remnawave_username', 'status']
+            .any((key) => (row[key] ?? '').toString().toLowerCase().contains(query));
+      }).toList();
       if (mounted) {
         setState(() {
-          _rows = asMaps(data);
-          _total = asTotal(data, _off + _rows.length);
+          _total = all.length;
+          _rows = all.skip(_off).take(_lim).toList();
         });
       }
     } catch (e) {
