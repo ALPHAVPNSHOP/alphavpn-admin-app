@@ -250,7 +250,8 @@ class _MiscPageState extends State<MiscPage> {
               const Text('Docker-контейнеры', style: TextStyle(fontWeight: FontWeight.w800)),
               ...containers.map((container) {
                 final state = (container['health'] ?? container['state'] ?? container['status'] ?? 'unknown').toString();
-                final healthy = state.toLowerCase().contains('healthy') || state.toLowerCase() == 'running';
+                final normalizedState = state.toLowerCase();
+                final healthy = normalizedState == 'healthy' || normalizedState == 'running' || normalizedState == 'online';
                 return Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: NeonCard(child: Row(children: [
@@ -270,6 +271,8 @@ class _MiscPageState extends State<MiscPage> {
               const Text('Резервные копии', style: TextStyle(fontWeight: FontWeight.w800)),
               NeonCard(child: Text(
                 backup['status']?.toString() ?? backup['ok']?.toString() ?? backup.toString(),
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: kFog, fontSize: 12),
               )),
             ],
