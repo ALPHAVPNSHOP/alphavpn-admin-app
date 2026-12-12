@@ -1,0 +1,12 @@
+[Unit]
+Description=Send Alpha Agent metrics to AlphaVPN Admin every 10 seconds
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=10s
+AccuracySec=2s
+Persistent=true
+Unit=alpha-monitoring-bridge.service
+
+[Install]
+WantedBy=timers.target
