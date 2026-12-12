@@ -50,13 +50,13 @@ class _HelpPageState extends State<HelpPage> {
           padding: EdgeInsets.only(left: 20, right: 20, top: 20, bottom: MediaQuery.viewInsetsOf(c).bottom + 20),
           child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Text(t['subject']?.toString() ?? 'Ticket', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              Text(t['subject']?.toString() ?? 'Обращение', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
               const SizedBox(height: 10),
               ...msgs.whereType<Map>().map((m) => Padding(
                 padding: const EdgeInsets.only(bottom: 6),
                 child: Text('${m['author']}: ${m['body']}', style: const TextStyle(color: kFog, fontSize: 13)),
               )),
-              TextField(controller: reply, maxLines: 3, decoration: const InputDecoration(hintText: 'Reply')),
+              TextField(controller: reply, maxLines: 3, decoration: const InputDecoration(hintText: 'Ответить')),
               const SizedBox(height: 10),
               FilledButton(
                 onPressed: () async {
@@ -70,12 +70,12 @@ class _HelpPageState extends State<HelpPage> {
                     if (mounted) toast(context, '$e', err: true);
                   }
                 },
-                child: const Text('Send'),
+                child: const Text('Отправить'),
               ),
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: () async {
-                  if (!await ask(context, 'Close ticket?')) return;
+                  if (!await ask(context, 'Закрыть обращение?')) return;
                   try {
                     await Api(widget.token).post('$path/close');
                     if (c.mounted) Navigator.pop(c);
@@ -84,7 +84,7 @@ class _HelpPageState extends State<HelpPage> {
                     if (mounted) toast(context, '$e', err: true);
                   }
                 },
-                child: const Text('Close'),
+                child: const Text('Закрыть'),
               ),
             ]),
           ),
@@ -105,10 +105,10 @@ class _HelpPageState extends State<HelpPage> {
         children: [
           SegmentedButton<String>(
             segments: const [
-              ButtonSegment(value: 'all', label: Text('All')),
-              ButtonSegment(value: 'open', label: Text('Open')),
-              ButtonSegment(value: 'answered', label: Text('Replied')),
-              ButtonSegment(value: 'closed', label: Text('Closed')),
+              ButtonSegment(value: 'all', label: Text('Все')),
+              ButtonSegment(value: 'open', label: Text('Открытые')),
+              ButtonSegment(value: 'answered', label: Text('Есть ответ')),
+              ButtonSegment(value: 'closed', label: Text('Закрытые')),
             ],
             selected: {_f},
             onSelectionChanged: (v) { setState(() => _f = v.first); _fetch(); },
@@ -125,7 +125,7 @@ class _HelpPageState extends State<HelpPage> {
                 const Icon(Icons.support_agent, color: kHot),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(t['subject']?.toString() ?? 'Ticket', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(t['subject']?.toString() ?? 'Обращение', style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text('${t['email'] ?? ''} · ${t['status'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
                 ])),
                 const Icon(Icons.chevron_right, color: kFog),
