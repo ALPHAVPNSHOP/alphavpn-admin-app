@@ -523,9 +523,12 @@ async def monitoring_ingest(
         raise HTTPException(401, "Invalid monitoring timestamp")
     if abs(time.time() - sent_at) > 90:
         raise HTTPException(401, "Monitoring signature expired")
-    raw = await request.body()
-    if len(raw) > 256 * 1024:
-        raise HTTPException(413, "Monitoring payload too large")
+    raw_buffer = bytearray()
+    async for chunk in request.stream():
+        if len(raw_buffer) + len(chunk) > 256 * 1024:
+            raise HTTPException(413, "Monitoring payload too large")
+        raw_buffer.extend(chunk)
+    raw = bytes(raw_buffer)
     expected = hmac.new(
         secret.encode("utf-8"),
         timestamp.encode("ascii") + b"." + raw,
@@ -565,7 +568,7 @@ async def monitoring_status(admin=Depends(mobile_admin)):
 
 @router.get("/diagnostics")
 async def diagnostics(admin=Depends(mobile_admin)):
-    """Safe read-only checks; host metrics and backup integrity require a host agent."""
+    """Safe read-only checks plus the latest authenticated host-agent snapshot."""
     checks = {}
     try:
         db = await q("SELECT 1 AS ok", one=True)
