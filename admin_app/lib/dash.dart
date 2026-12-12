@@ -35,7 +35,8 @@ class _DashPageState extends State<DashPage> {
   Widget build(BuildContext context) {
     final orders = _d?['orders'] is Map ? Map<String, dynamic>.from(_d!['orders'] as Map) : <String, dynamic>{};
     final users = _d?['users'] is Map ? Map<String, dynamic>.from(_d!['users'] as Map) : <String, dynamic>{};
-    final recent = _d?['recent_orders'] is List ? _d!['recent_orders'] as List : const [];
+    final rawRecent = _d?['recent_orders'] ?? _d?['recent'];
+    final recent = rawRecent is List ? rawRecent : const [];
 
     return RefreshIndicator(
       onRefresh: _fetch,
@@ -67,7 +68,7 @@ class _DashPageState extends State<DashPage> {
           Row(children: [
             Expanded(child: _metric('Оплачено', '${orders['paid'] ?? '—'}', kHot)),
             const SizedBox(width: 10),
-            Expanded(child: _metric('Выручка', '${orders['revenue'] ?? '—'}', kWarn)),
+            Expanded(child: _metric('Выручка', '${orders['revenue'] ?? '—'} ₽', kWarn)),
           ]),
           const SizedBox(height: 16),
           const Text('Быстрый переход', style: TextStyle(fontWeight: FontWeight.w900)),
