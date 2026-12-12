@@ -63,6 +63,7 @@ class _StatusPageState extends State<_StatusPage> {
         ],
       ),
     );
+    if (!mounted) return;
     if (value == null) return;
     final min = (item['min'] as num?)?.toInt();
     final max = (item['max'] as num?)?.toInt();
@@ -74,7 +75,8 @@ class _StatusPageState extends State<_StatusPage> {
     }
     try {
       final result = await AdminApi(widget.token).patchData('/api/admin/mobile/settings', {key: value});
-      if (mounted && result is Map) {
+      if (!mounted) return;
+      if (result is Map) {
         setState(() => _data = Map<String, dynamic>.from(result));
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Сохранено')));
       }
