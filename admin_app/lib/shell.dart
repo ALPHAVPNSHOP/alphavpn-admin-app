@@ -11,13 +11,13 @@ class CommandShell extends StatefulWidget {
 class _CommandShellState extends State<CommandShell> {
   int _tab = 0;
   String? _uq, _sq, _oq;
-  late final List<Widget?> _pageCache = List<Widget?>.filled(10, null);
+  late final List<Widget?> _pageCache = List<Widget?>.filled(11, null);
 
-  static const _titles = ['Обзор', 'Клиенты', 'Подписки', 'Заказы', 'Поддержка', 'Серверы', 'Уведомления', 'Аудит', 'Настройки', 'Мои инструменты'];
+  static const _titles = ['Обзор', 'Клиенты', 'Подписки', 'Заказы', 'Поддержка', 'Серверы', 'Уведомления', 'Аудит', 'Настройки', 'Аналитика', 'Мои инструменты'];
   static const _icons = [
     Icons.dashboard_outlined, Icons.people_outline, Icons.key_outlined,
     Icons.payments_outlined, Icons.support_agent_outlined, Icons.dns_outlined,
-    Icons.notifications_outlined, Icons.history, Icons.tune, Icons.build_circle_outlined,
+    Icons.notifications_outlined, Icons.history, Icons.tune, Icons.analytics_outlined, Icons.build_circle_outlined,
   ];
 
   Widget _createPage(int index) {
@@ -31,6 +31,7 @@ class _CommandShellState extends State<CommandShell> {
       case 6: return MiscPage(token: widget.token, kind: 'notifications');
       case 7: return MiscPage(token: widget.token, kind: 'audit');
       case 8: return MiscPage(token: widget.token, kind: 'settings');
+      case 9: return AnalyticsPage(token: widget.token);
       default: return const LocalToolsPage();
     }
   }
@@ -109,7 +110,7 @@ class _CommandShellState extends State<CommandShell> {
               backgroundColor: kSurface,
               builder: (c) => SafeArea(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  for (final index in [4, 5, 6, 7, 8, 9])
+                  for (final index in [4, 5, 6, 7, 8, 9, 10])
                     ListTile(
                       leading: Icon(_icons[index], color: _tab == index ? kNeon : kFog),
                       title: Text(_titles[index]),
