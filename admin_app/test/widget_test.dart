@@ -10,8 +10,8 @@ void main() {
         home: LoginScreen(onLogin: (username, password) async {}),
       ),
     );
-    expect(find.text('Панель администратора'), findsOneWidget);
-    expect(find.text('Войти'), findsOneWidget);
+    expect(find.text('Command Center'), findsOneWidget);
+    expect(find.text('ВОЙТИ'), findsOneWidget);
     expect(find.text('ALPHA VPN'), findsOneWidget);
   });
 
@@ -23,7 +23,7 @@ void main() {
         }),
       ),
     );
-    await tester.tap(find.text('Войти'));
+    await tester.tap(find.text('ВОЙТИ'));
     await tester.pump();
     expect(find.text('Введите логин и пароль'), findsOneWidget);
   });
@@ -40,7 +40,7 @@ void main() {
     expect(find.byIcon(Icons.visibility_off), findsOneWidget);
   });
 
-  testWidgets('shared empty state renders title and action', (tester) async {
+  testWidgets('empty state renders title and action', (tester) async {
     var tapped = false;
     await tester.pumpWidget(
       MaterialApp(
@@ -75,7 +75,7 @@ void main() {
       ),
     );
     expect(find.text('Сбой сети'), findsOneWidget);
-    await tester.tap(find.text('Повторить'));
+    await tester.tap(find.text('Повтор'));
     await tester.pump();
     expect(retried, isTrue);
   });
@@ -86,7 +86,7 @@ void main() {
         home: Scaffold(
           body: Column(
             children: [
-              SectionHeader(title: 'Раздел', subtitle: 'Описание'),
+              SectionHeader('Раздел'),
               GlassCard(child: Text('Карточка')),
             ],
           ),
@@ -94,7 +94,6 @@ void main() {
       ),
     );
     expect(find.text('Раздел'), findsOneWidget);
-    expect(find.text('Описание'), findsOneWidget);
     expect(find.text('Карточка'), findsOneWidget);
   });
 
