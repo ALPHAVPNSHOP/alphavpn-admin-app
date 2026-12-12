@@ -23,7 +23,9 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     setState(() { _loading = true; _error = null; });
     try {
       final result = await Api(widget.token).get('/api/admin/mobile/overview');
-      if (result is! Map) throw const ApiErr('Некорректный ответ API');
+      if (result is! Map) {
+        throw const ApiErr('Некорректный ответ API');
+      }
       final orders = result['orders'] is Map ? Map<String, dynamic>.from(result['orders']) : <String, dynamic>{};
       final users = result['users'] is Map ? Map<String, dynamic>.from(result['users']) : <String, dynamic>{};
       final byDay = result['by_day'] is List ? (result['by_day'] as List).whereType<Map>().take(_days).toList() : <Map>[];
