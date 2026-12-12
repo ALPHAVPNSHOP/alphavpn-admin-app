@@ -177,7 +177,7 @@ class _UsersPageState extends State<UsersPage> {
           TextField(
             controller: _c,
             decoration: InputDecoration(
-              hintText: 'Поиск по email или ID',
+              hintText: 'Поиск по email, ID или Telegram',
               suffixIcon: IconButton(onPressed: () { _off = 0; _fetch(); }, icon: const Icon(Icons.search)),
             ),
             onSubmitted: (_) { _off = 0; _fetch(); },
