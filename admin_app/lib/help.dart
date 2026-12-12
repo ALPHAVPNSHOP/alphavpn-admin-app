@@ -13,7 +13,7 @@ class _HelpPageState extends State<HelpPage> {
   List<Map<String, dynamic>> _rows = [];
   String _f = 'all';
 
-  String get _path => '/api/admin/mobile/support/tickets?limit=50${_f == 'all' ? '' : '&status=$_f'}';
+  String get _path => '/api/admin/mobile/v2/support/tickets?limit=50${_f == 'all' ? '' : '&status=$_f'}';
 
   @override
   void initState() {
@@ -36,7 +36,7 @@ class _HelpPageState extends State<HelpPage> {
   Future<void> _open(Map<String, dynamic> t) async {
     final id = t['id']?.toString();
     if (id == null) return;
-    final path = '/api/admin/mobile/support/tickets/${Uri.encodeComponent(id)}';
+    final path = '/api/admin/mobile/v2/support/tickets/${Uri.encodeComponent(id)}';
     try {
       final data = await Api(widget.token).get(path);
       final msgs = data is Map && data['messages'] is List ? data['messages'] as List : const [];
@@ -51,6 +51,7 @@ class _HelpPageState extends State<HelpPage> {
           child: SingleChildScrollView(
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text(t['subject']?.toString() ?? 'Обращение', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              Text('${t['email'] ?? ''} · ${ruStatus(t['status'])}', style: const TextStyle(color: kFog, fontSize: 12)),
               const SizedBox(height: 10),
               ...msgs.whereType<Map>().map((m) => Padding(
                 padding: const EdgeInsets.only(bottom: 6),
