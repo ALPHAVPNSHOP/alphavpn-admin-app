@@ -11,49 +11,92 @@ class CommandShell extends StatefulWidget {
 class _CommandShellState extends State<CommandShell> {
   int _tab = 0;
   String? _uq, _sq, _oq;
+  late final List<Widget?> _pageCache = List<Widget?>.filled(9, null);
+
+  static const _titles = ['Dashboard', 'Users', 'Subs', 'Orders', 'Support', 'Nodes', 'Alerts', 'Audit', 'Config'];
+  static const _icons = [
+    Icons.dashboard_outlined, Icons.people_outline, Icons.key_outlined,
+    Icons.payments_outlined, Icons.support_agent_outlined, Icons.dns_outlined,
+    Icons.notifications_outlined, Icons.history, Icons.tune,
+  ];
+
+  Widget _createPage(int index) {
+    switch (index) {
+      case 0: return DashPage(token: widget.token, go: _go);
+      case 1: return UsersPage(token: widget.token, q: _uq);
+      case 2: return SubsPage(token: widget.token, q: _sq);
+      case 3: return MoneyPage(token: widget.token, q: _oq);
+      case 4: return HelpPage(token: widget.token);
+      case 5: return MiscPage(token: widget.token, kind: 'servers');
+      case 6: return MiscPage(token: widget.token, kind: 'notifications');
+      case 7: return MiscPage(token: widget.token, kind: 'audit');
+      default: return MiscPage(token: widget.token, kind: 'settings');
+    }
+  }
+
+  void _go(int index) {
+    if (index < 0 || index >= _titles.length) return;
+    setState(() => _tab = index);
+  }
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      DashPage(token: widget.token, go: (i) => setState(() => _tab = i)),
-      UsersPage(token: widget.token, q: _uq),
-      SubsPage(token: widget.token, q: _sq),
-      MoneyPage(token: widget.token, q: _oq),
-      HelpPage(token: widget.token),
-      MiscPage(token: widget.token, kind: 'servers'),
-      MiscPage(token: widget.token, kind: 'notifications'),
-      MiscPage(token: widget.token, kind: 'audit'),
-      MiscPage(token: widget.token, kind: 'settings'),
-    ];
-    final titles = ['Dashboard', 'Users', 'Subs', 'Orders', 'Support', 'Nodes', 'Alerts', 'Audit', 'Config'];
+    final wide = MediaQuery.sizeOf(context).width >= 760;
+    _pageCache[_tab] ??= _createPage(_tab);
+    final children = List<Widget>.generate(
+      _pageCache.length,
+      (i) => _pageCache[i] ?? const SizedBox.shrink(),
+    );
+
+    final content = Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Row(children: [
+          Container(
+            width: 36, height: 36,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [kHot, kLilac]),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Icons.bolt, color: Colors.white, size: 20),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('ALPHA ADMIN', style: TextStyle(fontSize: 10, letterSpacing: 2, color: kHot, fontWeight: FontWeight.w900)),
+            Text(_titles[_tab], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+          ])),
+          IconButton(tooltip: 'Global search', onPressed: _search, icon: const Icon(Icons.search)),
+          IconButton(tooltip: 'Sign out', onPressed: () => widget.onLogout(), icon: const Icon(Icons.logout)),
+        ]),
+      ),
+      Expanded(child: IndexedStack(index: _tab, children: children)),
+    ]);
 
     return Scaffold(
       body: SafeArea(
-        child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-            child: Row(children: [
-              Container(
-                width: 36, height: 36,
-                decoration: BoxDecoration(
-                  gradient: const LinearGradient(colors: [kHot, kLilac]),
-                  borderRadius: BorderRadius.circular(10),
+        child: wide
+            ? Row(children: [
+                NavigationRail(
+                  backgroundColor: kSurface,
+                  selectedIndex: _tab,
+                  labelType: NavigationRailLabelType.all,
+                  onDestinationSelected: _go,
+                  leading: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    child: Icon(Icons.bolt, color: kHot, size: 28),
+                  ),
+                  destinations: List.generate(_titles.length, (i) => NavigationRailDestination(
+                    icon: Icon(_icons[i]),
+                    selectedIcon: Icon(_icons[i], color: kNeon),
+                    label: Text(_titles[i]),
+                  )),
                 ),
-                child: const Icon(Icons.bolt, color: Colors.white, size: 20),
-              ),
-              const SizedBox(width: 10),
-              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('ALPHA ADMIN', style: TextStyle(fontSize: 10, letterSpacing: 2, color: kHot, fontWeight: FontWeight.w900)),
-                Text(titles[_tab], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
-              ])),
-              IconButton(onPressed: _search, icon: const Icon(Icons.search)),
-              IconButton(onPressed: widget.onLogout, icon: const Icon(Icons.logout)),
-            ]),
-          ),
-          Expanded(child: pages[_tab]),
-        ]),
+                const VerticalDivider(width: 1, thickness: 1, color: kElev),
+                Expanded(child: content),
+              ])
+            : content,
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: wide ? null : NavigationBar(
         height: 68,
         backgroundColor: kSurface,
         indicatorColor: kNeon.withValues(alpha: .15),
@@ -65,14 +108,19 @@ class _CommandShellState extends State<CommandShell> {
               backgroundColor: kSurface,
               builder: (c) => SafeArea(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  for (final e in {4: 'Support', 5: 'Nodes', 6: 'Alerts', 7: 'Audit', 8: 'Config'}.entries)
-                    ListTile(title: Text(e.value), onTap: () => Navigator.pop(c, e.key)),
+                  for (final index in [4, 5, 6, 7, 8])
+                    ListTile(
+                      leading: Icon(_icons[index], color: _tab == index ? kNeon : kFog),
+                      title: Text(_titles[index]),
+                      trailing: _tab == index ? const Icon(Icons.check, color: kNeon) : null,
+                      onTap: () => Navigator.pop(c, index),
+                    ),
                 ]),
               ),
             );
-            if (i != null && mounted) setState(() => _tab = i);
+            if (i != null && mounted) _go(i);
           } else {
-            setState(() => _tab = v);
+            _go(v);
           }
         },
         destinations: const [
@@ -92,21 +140,27 @@ class _CommandShellState extends State<CommandShell> {
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: kSurface,
-        title: const Text('Поиск'),
-        content: TextField(controller: c, autofocus: true, decoration: const InputDecoration(hintText: 'email / id')),
+        title: const Text('Поиск по системе'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (value) => Navigator.pop(d, value.trim()),
+          decoration: const InputDecoration(hintText: 'Email или ID пользователя, подписки, заказа'),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: const Text('OK')),
+          FilledButton(onPressed: () => Navigator.pop(d, c.text.trim()), child: const Text('Найти')),
         ],
       ),
     );
     c.dispose();
     if (q == null || q.isEmpty || !mounted) return;
     setState(() {
-      _tab = 1;
       _uq = q;
       _sq = q;
       _oq = q;
+      _tab = 1;
     });
   }
 }
