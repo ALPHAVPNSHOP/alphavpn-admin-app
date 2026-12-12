@@ -41,7 +41,7 @@ class _UsersPageState extends State<UsersPage> {
     try {
       final p = <String, String>{'limit': '$_lim', 'offset': '$_off'};
       if (_c.text.trim().isNotEmpty) p['q_'] = _c.text.trim();
-      final data = await Api(widget.token).get('/api/admin/mobile/users?${Uri(queryParameters: p).query}');
+      final data = await Api(widget.token).get('/api/admin/mobile/v2/users?${Uri(queryParameters: p).query}');
       if (mounted) {
         setState(() {
           _rows = asMaps(data);
@@ -52,6 +52,118 @@ class _UsersPageState extends State<UsersPage> {
       if (mounted) setState(() => _err = '$e');
     } finally {
       if (mounted) setState(() => _load = false);
+    }
+  }
+
+  Future<void> _open(Map<String, dynamic> row) async {
+    final id = row['id']?.toString();
+    if (id == null) return;
+    try {
+      final results = await Future.wait([
+        Api(widget.token).get('/api/admin/mobile/v2/users/$id'),
+        Api(widget.token).get('/api/admin/mobile/v2/users/$id/orders?limit=20'),
+      ]);
+      if (!mounted) return;
+      final detail = results[0] is Map ? Map<String, dynamic>.from(results[0] as Map) : <String, dynamic>{};
+      final user = detail['user'] is Map ? Map<String, dynamic>.from(detail['user'] as Map) : row;
+      final stats = detail['stats'] is Map ? Map<String, dynamic>.from(detail['stats'] as Map) : <String, dynamic>{};
+      final orders = asMaps(results[1]);
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: kSurface,
+        builder: (sheetContext) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text(user['email']?.toString() ?? 'Пользователь #$id',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                Text('ID: $id · создан: ${user['created_at'] ?? '—'}',
+                  style: const TextStyle(color: kFog, fontSize: 12)),
+                const SizedBox(height: 8),
+                Text('Email: ${user['email_verified'] == true || user['email_verified'] == 1 ? 'подтверждён' : 'не подтверждён'}',
+                  style: const TextStyle(color: kNeon)),
+                Text('Заказов: ${stats['orders_count'] ?? row['orders_count'] ?? 0} · оплачено: ${stats['paid_orders'] ?? 0}',
+                  style: const TextStyle(color: kFog)),
+                Text('Сумма оплат: ${stats['paid_total'] ?? 0} ₽',
+                  style: const TextStyle(color: kFog)),
+                const SizedBox(height: 14),
+                if (user['email_verified'] != true && user['email_verified'] != 1)
+                  FilledButton(
+                    onPressed: () async {
+                      try {
+                        await Api(widget.token).post('/api/admin/mobile/v2/users/$id/verify');
+                        if (sheetContext.mounted) Navigator.pop(sheetContext);
+                        await _fetch();
+                        if (mounted) toast(context, 'Email подтверждён');
+                      } catch (e) {
+                        if (mounted) toast(context, '$e', err: true);
+                      }
+                    },
+                    child: const Text('Подтвердить email'),
+                  ),
+                OutlinedButton(
+                  onPressed: () async {
+                    final controller = TextEditingController();
+                    final password = await showDialog<String>(
+                      context: context,
+                      builder: (d) => AlertDialog(
+                        backgroundColor: kSurface,
+                        title: const Text('Сброс пароля'),
+                        content: TextField(
+                          controller: controller,
+                          obscureText: true,
+                          autofocus: true,
+                          decoration: const InputDecoration(labelText: 'Новый пароль', helperText: 'Минимум 10 символов'),
+                        ),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Отмена')),
+                          FilledButton(onPressed: () => Navigator.pop(d, controller.text), child: const Text('Продолжить')),
+                        ],
+                      ),
+                    );
+                    controller.dispose();
+                    if (password == null || password.length < 10) {
+                      if (password != null && mounted) toast(context, 'Пароль должен содержать минимум 10 символов', err: true);
+                      return;
+                    }
+                    if (!mounted || !await ask(context, 'Сбросить пароль и завершить все сессии пользователя?')) return;
+                    try {
+                      await Api(widget.token).post('/api/admin/mobile/v2/users/$id/password', {'password': password});
+                      if (sheetContext.mounted) Navigator.pop(sheetContext);
+                      if (mounted) toast(context, 'Пароль изменён, все сессии завершены');
+                    } catch (e) {
+                      if (mounted) toast(context, '$e', err: true);
+                    }
+                  },
+                  child: const Text('Сбросить пароль и завершить сессии'),
+                ),
+                const SizedBox(height: 12),
+                const Text('История заказов', style: TextStyle(fontWeight: FontWeight.w900)),
+                const SizedBox(height: 6),
+                if (orders.isEmpty) const EmptyBox('Заказов нет'),
+                ...orders.map((o) => Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: NeonCard(
+                    pad: const EdgeInsets.all(12),
+                    child: Row(children: [
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Заказ #${o['id'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        Text('${ruStatus(o['status'])} · ${o['created_at'] ?? '—'}',
+                          style: const TextStyle(color: kFog, fontSize: 12)),
+                      ])),
+                      Text('${o['amount'] ?? 0} ₽', style: const TextStyle(color: kNeon, fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+                )),
+              ]),
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) toast(context, '$e', err: true);
     }
   }
 
@@ -76,6 +188,7 @@ class _UsersPageState extends State<UsersPage> {
           ..._rows.map((r) => Padding(
             padding: const EdgeInsets.only(top: 8),
             child: NeonCard(
+              onTap: () => _open(r),
               pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(children: [
                 CircleAvatar(backgroundColor: kNeon.withValues(alpha: .12), child: const Icon(Icons.person, color: kNeon, size: 18)),
@@ -86,6 +199,7 @@ class _UsersPageState extends State<UsersPage> {
                   Text(r['email_verified'] == true || r['email_verified'] == 1 ? 'Email подтверждён' : 'Email не подтверждён',
                     style: TextStyle(color: r['email_verified'] == true || r['email_verified'] == 1 ? kNeon : kWarn, fontSize: 12)),
                 ])),
+                const Icon(Icons.chevron_right, color: kFog),
               ]),
             ),
           )),
