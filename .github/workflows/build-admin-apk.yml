@@ -24,6 +24,8 @@ jobs:
         working-directory: admin_app
     steps:
       - uses: actions/checkout@v4
+      - name: Validate mobile backend extension syntax
+        run: python3 -m py_compile server_patch/mobile_admin_v2.py
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
