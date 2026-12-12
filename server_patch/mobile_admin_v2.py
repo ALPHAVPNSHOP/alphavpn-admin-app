@@ -515,7 +515,7 @@ async def monitoring_ingest(
     secret = os.getenv("ALPHA_MONITORING_HMAC_SECRET", "")
     if len(secret) < 32:
         raise HTTPException(503, "Host monitoring feed is not configured")
-    if not timestamp or not timestamp.isdigit() or not signature:
+    if not timestamp or not timestamp.isascii() or not timestamp.isdecimal() or not signature:
         raise HTTPException(401, "Missing monitoring signature")
     try:
         sent_at = int(timestamp)
