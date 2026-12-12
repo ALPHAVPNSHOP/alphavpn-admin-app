@@ -207,6 +207,22 @@ async def user_password(
     return {"ok": True, "sessions_revoked": True}
 
 
+@router.get("/orders/{order_id}")
+async def order_detail(order_id: int, admin=Depends(mobile_admin)):
+    row = await q(
+        """SELECT id,user_id,plan_id,plan_name_snapshot,amount,status,email,telegram,
+                  payment_provider,payment_transaction_id,payment_method,
+                  payment_status,provisioning_status,provisioning_updated_at,
+                  refund_status,refund_revocation_status,refund_revocation_updated_at,
+                  created_at,paid_at,expires_at,remnawave_username,subscription_url,short_uuid
+           FROM orders WHERE id=?""",
+        (order_id,), one=True,
+    )
+    if not row:
+        raise HTTPException(404, "Заказ не найден")
+    return {"order": row}
+
+
 @router.get("/subscriptions")
 async def subscriptions(
     q_: Optional[str] = None,
