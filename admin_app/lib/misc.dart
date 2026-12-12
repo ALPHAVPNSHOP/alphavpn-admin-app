@@ -156,7 +156,13 @@ class _MiscPageState extends State<MiscPage> {
     final editable = data['editable'] is List
         ? (data['editable'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
         : <Map<String, dynamic>>[];
-    final entries = data.entries.where((e) => e.key != 'editable').toList();
+    final diagnostics = data['diagnostics'] is Map
+        ? Map<String, dynamic>.from(data['diagnostics'] as Map)
+        : <String, dynamic>{};
+    final checks = diagnostics['checks'] is Map
+        ? Map<String, dynamic>.from(diagnostics['checks'] as Map)
+        : <String, dynamic>{};
+    final entries = data.entries.where((e) => e.key != 'editable' && e.key != 'diagnostics').toList();
 
     return RefreshIndicator(
       onRefresh: _fetch,
@@ -173,6 +179,41 @@ class _MiscPageState extends State<MiscPage> {
               ]),
             ),
           )),
+          if (widget.kind == 'servers' && diagnostics.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const Text('Проверки компонентов', style: TextStyle(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            ...checks.entries.map((entry) {
+              final value = entry.value is Map ? Map<String, dynamic>.from(entry.value as Map) : <String, dynamic>{};
+              final status = value['status']?.toString() ?? 'unknown';
+              final color = status == 'online' ? kNeon : status == 'offline' || status == 'error' ? kHot : kWarn;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: NeonCard(child: Row(children: [
+                  Icon(status == 'online' ? Icons.check_circle : Icons.info_outline, color: color),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(entry.key, style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text(value['detail']?.toString() ?? 'Статус: $status', style: const TextStyle(color: kFog, fontSize: 12)),
+                  ])),
+                  Pill(status.toUpperCase(), color: color),
+                ])),
+              );
+            }),
+            for (final key in ['host_metrics', 'backup_integrity'])
+              if (diagnostics[key] is Map)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: NeonCard(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(key == 'host_metrics' ? 'Метрики VPS' : 'Целостность резервных копий',
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text('${(diagnostics[key] as Map)['message'] ?? 'Проверка недоступна'}',
+                      style: const TextStyle(color: kFog, fontSize: 12)),
+                  ])),
+                ),
+            Text('Проверено: ${diagnostics['checked_at'] ?? '—'}',
+              style: const TextStyle(color: kFog, fontSize: 11)),
+          ],
           if (widget.kind == 'settings' && editable.isNotEmpty) ...[
             const SizedBox(height: 8),
             const Text('Доступно для изменения', style: TextStyle(fontWeight: FontWeight.w900)),
