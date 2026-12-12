@@ -25,7 +25,7 @@ class AlphaAdminRoot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Alpha Admin',
+      title: 'AlphaVPN Admin Command Center',
       debugShowCheckedModeBanner: false,
       theme: neonTheme(),
       home: const SessionGate(),
