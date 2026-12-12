@@ -21,7 +21,19 @@ def _audit(admin: dict, action: str, detail: str = "", request: Optional[Request
     return audit(admin["username"], action, detail, client_ip(request) if request else "")
 
 
+async def _ensure_support_schema():
+    await q("""CREATE TABLE IF NOT EXISTS support_tickets(
+        id TEXT PRIMARY KEY, user_id INTEGER, email TEXT, subject TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'open', token_hash TEXT,
+        created_at TEXT NOT NULL, updated_at TEXT NOT NULL)""")
+    await q("""CREATE TABLE IF NOT EXISTS support_messages(
+        id INTEGER PRIMARY KEY AUTOINCREMENT, ticket_id TEXT NOT NULL,
+        author TEXT NOT NULL, body TEXT NOT NULL, created_at TEXT NOT NULL)""")
+    await q("CREATE INDEX IF NOT EXISTS idx_sup_msg_ticket ON support_messages(ticket_id)")
+
+
 async def _ticket(tid: str):
+    await _ensure_support_schema()
     row = await q("SELECT * FROM support_tickets WHERE id=?", (tid,), one=True)
     if not row:
         raise HTTPException(404, "Тикет не найден")
@@ -51,6 +63,7 @@ async def support_tickets(
     offset: int = 0,
     admin=Depends(mobile_admin),
 ):
+    await _ensure_support_schema()
     allowed = {"open", "answered", "closed"}
     if status and status not in allowed:
         raise HTTPException(422, "Недопустимый статус тикета")
