@@ -392,3 +392,122 @@ async def settings(admin=Depends(mobile_admin)):
         "editable": [],
         "message": "Изменяемые системные настройки в мобильной панели отключены: хранилище настроек не подтверждено.",
     }
+
+
+@router.get("/analytics")
+async def analytics(days: int = 30, admin=Depends(mobile_admin)):
+    """Read-only sales and registration analytics; revenue is gross paid turnover."""
+    if days not in {7, 30, 90, 365}:
+        raise HTTPException(422, "Допустимый период: 7, 30, 90 или 365 дней")
+
+    async def summary(start_days: int, end_days: int):
+        bounds = (f"-{start_days} days", f"-{end_days} days")
+        paid = await q(
+            """SELECT COUNT(*) AS paid_orders,
+                      COALESCE(SUM(CAST(amount AS REAL)),0) AS revenue,
+                      COALESCE(AVG(CAST(amount AS REAL)),0) AS average_check
+               FROM orders
+               WHERE status='paid'
+                 AND date(COALESCE(paid_at,created_at)) >= date('now',?)
+                 AND date(COALESCE(paid_at,created_at)) < date('now',?)""",
+            bounds, one=True,
+        )
+        users = await q(
+            """SELECT COUNT(*) AS registrations FROM users
+               WHERE date(created_at) >= date('now',?)
+                 AND date(created_at) < date('now',?)""",
+            bounds, one=True,
+        )
+        return {
+            "paid_orders": paid["paid_orders"],
+            "revenue": paid["revenue"],
+            "average_check": paid["average_check"],
+            "registrations": users["registrations"],
+        }
+
+    current = await summary(days, "0 days")
+    previous = await summary(days * 2, f"-{days} days")
+    revenue_by_day = await q(
+        """SELECT date(COALESCE(paid_at,created_at)) AS day,
+                  COUNT(*) AS orders,
+                  COALESCE(SUM(CAST(amount AS REAL)),0) AS revenue
+           FROM orders
+           WHERE status='paid' AND date(COALESCE(paid_at,created_at)) >= date('now',?)
+             AND date(COALESCE(paid_at,created_at)) < date('now')
+           GROUP BY date(COALESCE(paid_at,created_at)) ORDER BY day""",
+        (f"-{days} days",),
+    )
+    registrations_by_day = await q(
+        """SELECT date(created_at) AS day, COUNT(*) AS registrations
+           FROM users WHERE date(created_at) >= date('now',?)
+             AND date(created_at) < date('now')
+           GROUP BY date(created_at) ORDER BY day""",
+        (f"-{days} days",),
+    )
+    top_plans = await q(
+        """SELECT COALESCE(NULLIF(plan_name_snapshot,''),plan_id,'Без названия') AS plan,
+                  COUNT(*) AS orders,
+                  COALESCE(SUM(CAST(amount AS REAL)),0) AS revenue
+           FROM orders
+           WHERE status='paid' AND date(COALESCE(paid_at,created_at)) >= date('now',?)
+             AND date(COALESCE(paid_at,created_at)) < date('now')
+           GROUP BY COALESCE(NULLIF(plan_name_snapshot,''),plan_id,'Без названия')
+           ORDER BY orders DESC LIMIT 10""",
+        (f"-{days} days",),
+    )
+    return {
+        "days": days,
+        "revenue_basis": "gross_paid_orders",
+        "current": current,
+        "previous": previous,
+        "revenue_by_day": revenue_by_day,
+        "registrations_by_day": registrations_by_day,
+        "top_plans": top_plans,
+    }
+
+
+@router.get("/diagnostics")
+async def diagnostics(admin=Depends(mobile_admin)):
+    """Safe read-only checks; host metrics and backup integrity require a host agent."""
+    checks = {}
+    try:
+        db = await q("SELECT 1 AS ok", one=True)
+        checks["database"] = {"status": "online" if db and db.get("ok") == 1 else "unknown"}
+    except Exception as exc:
+        checks["database"] = {"status": "error", "detail": str(exc)[:160]}
+    try:
+        healthy = await remnawave.health()
+        checks["remnawave"] = {"status": "online" if healthy else "offline"}
+    except Exception as exc:
+        checks["remnawave"] = {"status": "error", "detail": str(exc)[:160]}
+    try:
+        users_count = await q("SELECT COUNT(*) AS n FROM users", one=True)
+        orders_count = await q("SELECT COUNT(*) AS n FROM orders", one=True)
+        checks["core_tables"] = {
+            "status": "online",
+            "users": users_count["n"],
+            "orders": orders_count["n"],
+        }
+    except Exception as exc:
+        checks["core_tables"] = {"status": "error", "detail": str(exc)[:160]}
+    return {
+        "checks": checks,
+        "host_metrics": {"status": "not_available", "message": "Требуется отдельный host-monitor agent."},
+        "backup_integrity": {"status": "not_checked", "message": "Проверка резервных копий выполняется отдельным host-side verifier."},
+        "checked_at": now(),
+    }
+
+
+@router.get("/reconciliation")
+async def reconciliation(limit: int = 50, admin=Depends(mobile_admin)):
+    """Read-only payment/provisioning anomaly list; never changes orders or payments."""
+    limit = max(1, min(limit, 100))
+    rows = await q(
+        """SELECT id,email,amount,status,payment_transaction_id,payment_status,
+                  provisioning_status,created_at,paid_at,remnawave_username
+           FROM orders
+           WHERE status='paid' AND (remnawave_username IS NULL OR remnawave_username='')
+           ORDER BY paid_at DESC,created_at DESC LIMIT ?""",
+        (limit,),
+    )
+    return {"total": len(rows), "items": rows}
