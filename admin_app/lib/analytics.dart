@@ -98,7 +98,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(children: [
                 SizedBox(width: 82, child: Text('${r['day'] ?? '—'}', style: const TextStyle(fontSize: 11, color: kFog))),
-                Expanded(child: LinearProgressIndicator(value: (amount / maxRevenue).clamp(0, 1), minHeight: 7, backgroundColor: kElev)),
+                Expanded(child: LinearProgressIndicator(value: (amount / maxRevenue).clamp(0.0, 1.0).toDouble(), minHeight: 7, backgroundColor: kElev)),
                 const SizedBox(width: 8),
                 SizedBox(width: 76, child: Text(_money(amount), textAlign: TextAlign.end, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
               ]),
@@ -114,7 +114,7 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Row(children: [
                 SizedBox(width: 82, child: Text('${r['day'] ?? '—'}', style: const TextStyle(fontSize: 11, color: kFog))),
-                Expanded(child: LinearProgressIndicator(value: (count / maxUsers).clamp(0, 1), minHeight: 7, backgroundColor: kElev)),
+                Expanded(child: LinearProgressIndicator(value: (count / maxUsers).clamp(0.0, 1.0).toDouble(), minHeight: 7, backgroundColor: kElev)),
                 const SizedBox(width: 8),
                 SizedBox(width: 34, child: Text('${count.toInt()}', textAlign: TextAlign.end, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
               ]),
