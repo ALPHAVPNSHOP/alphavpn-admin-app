@@ -82,3 +82,14 @@ Mutating operations are audited. User password reset revokes the user's existing
 sessions. Subscription actions call the existing Remnawave service module.
 There is intentionally no mobile refund, payment mutation, shell execution,
 or database/server restore endpoint in this extension.
+
+
+## Extended analytics and diagnostics
+
+The v2 extension also provides read-only reporting:
+
+- GET /api/admin/mobile/v2/analytics?days=7|30|90|365 — gross paid turnover, paid orders, average check, registrations, daily series, top plans, and comparison with the immediately preceding period. Revenue is gross paid-order turnover; this is not net profit and does not subtract refunds or operating costs.
+- GET /api/admin/mobile/v2/diagnostics — database query check, core-table counts, Remnawave health, and explicit unavailable states for host metrics and backup integrity.
+- GET /api/admin/mobile/v2/reconciliation — paid orders that have no linked Remnawave username; read-only anomaly detection.
+
+Host CPU/RAM/disk, Docker state, and backup integrity are intentionally not guessed from inside the API container. They require a separate host-side monitoring agent and authenticated data feed. These endpoints never run shell commands or modify payment/order records.
