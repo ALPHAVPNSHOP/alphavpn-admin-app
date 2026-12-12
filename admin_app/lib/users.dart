@@ -65,6 +65,10 @@ class _UsersPageState extends State<UsersPage> {
       final user = detail['user'] is Map ? Map<String, dynamic>.from(detail['user'] as Map) : row;
       final stats = detail['stats'] is Map ? Map<String, dynamic>.from(detail['stats'] as Map) : <String, dynamic>{};
       final orders = asMaps(detail['orders']);
+      final paidOrders = orders.where((o) => o['status']?.toString().toLowerCase() == 'paid').length;
+      final paidTotal = orders
+          .where((o) => o['status']?.toString().toLowerCase() == 'paid')
+          .fold<num>(0, (sum, o) => sum + ((o['amount'] as num?) ?? 0));
       await showModalBottomSheet(
         context: context,
         isScrollControlled: true,
@@ -83,9 +87,9 @@ class _UsersPageState extends State<UsersPage> {
                 const SizedBox(height: 8),
                 Text('Email: ${user['email_verified'] == true || user['email_verified'] == 1 ? 'подтверждён' : 'не подтверждён'}',
                   style: const TextStyle(color: kNeon)),
-                Text('Заказов: ${stats['orders_count'] ?? row['orders_count'] ?? 0} · оплачено: ${stats['paid_orders'] ?? 0}',
+                Text('Заказов: ${stats['orders_count'] ?? row['orders_count'] ?? 0} · оплачено: ${stats['paid_orders'] ?? paidOrders}',
                   style: const TextStyle(color: kFog)),
-                Text('Сумма оплат: ${stats['paid_total'] ?? 0} ₽',
+                Text('Сумма оплат: ${stats['paid_total'] ?? paidTotal} ₽',
                   style: const TextStyle(color: kFog)),
                 const SizedBox(height: 14),
                 if (user['email_verified'] != true && user['email_verified'] != 1)
