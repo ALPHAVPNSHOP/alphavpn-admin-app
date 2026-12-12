@@ -34,6 +34,23 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
   double _number(dynamic value) => value is num ? value.toDouble() : double.tryParse('$value') ?? 0;
   String _money(dynamic value) => '${_number(value).toStringAsFixed(0)} ₽';
 
+  Future<void> _exportCsv() async {
+    final revenue = (_data['revenue_by_day'] as List? ?? const []).whereType<Map>();
+    final registrations = (_data['registrations_by_day'] as List? ?? const []).whereType<Map>();
+    final plans = (_data['top_plans'] as List? ?? const []).whereType<Map>();
+    final lines = <String>[
+      'Раздел;Показатель;Значение;Период;Дней',
+      'Итоги;Выручка; ${_data['current'] is Map ? (_data['current'] as Map)['revenue'] ?? 0 : 0};;$_days',
+      'Итоги;Оплаченные заказы; ${_data['current'] is Map ? (_data['current'] as Map)['paid_orders'] ?? 0 : 0};;$_days',
+      'Итоги;Регистрации; ${_data['current'] is Map ? (_data['current'] as Map)['registrations'] ?? 0 : 0};;$_days',
+      ...revenue.map((r) => 'Выручка по дням;${r['day']};${r['revenue']};;$_days'),
+      ...registrations.map((r) => 'Регистрации по дням;${r['day']};${r['registrations']};;$_days'),
+      ...plans.map((r) => 'Тарифы;${r['plan']};${r['orders']} заказов / ${r['revenue']} ₽;;$_days'),
+    ];
+    await Clipboard.setData(ClipboardData(text: lines.join('\\n')));
+    if (mounted) toast(context, 'CSV-отчёт скопирован. Его можно вставить в Excel.');
+  }
+
   @override
   Widget build(BuildContext context) {
     final current = _data['current'] is Map ? Map<String, dynamic>.from(_data['current']) : <String, dynamic>{};
@@ -67,6 +84,12 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
             ),
             if (_loading) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: kNeon)),
             if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: ErrBox(_error!, onRetry: _fetch)),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _loading || _data.isEmpty ? null : _exportCsv,
+              icon: const Icon(Icons.file_download_outlined),
+              label: const Text('Скопировать отчёт CSV для Excel'),
+            ),
           ])),
           const SizedBox(height: 12),
           Row(children: [
