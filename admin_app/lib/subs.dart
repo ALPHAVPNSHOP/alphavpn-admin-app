@@ -134,9 +134,10 @@ class _SubsPageState extends State<SubsPage> {
                     ],
                   ),
                 );
-                if (status != null && await ask(context, status == 'ACTIVE' ? 'Активировать доступ?' : 'Отключить доступ?')) {
-                  await _post(id, 'status', {'status': status});
-                }
+                if (!mounted || status == null) return;
+                final confirmed = await ask(context, status == 'ACTIVE' ? 'Активировать доступ?' : 'Отключить доступ?');
+                if (!mounted || !confirmed) return;
+                await _post(id, 'status', {'status': status});
               },
               child: const Text('Изменить статус'),
             ),
