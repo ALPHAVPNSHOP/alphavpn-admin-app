@@ -62,11 +62,11 @@ class _MoneyPageState extends State<MoneyPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          const Pill('READ ONLY', color: kWarn),
+          const Pill('ТОЛЬКО ПРОСМОТР', color: kWarn),
           const SizedBox(height: 10),
           TextField(
             controller: _c,
-            decoration: InputDecoration(hintText: 'Search orders', suffixIcon: IconButton(onPressed: () { _off = 0; _fetch(); }, icon: const Icon(Icons.search))),
+            decoration: InputDecoration(hintText: 'Поиск заказов', suffixIcon: IconButton(onPressed: () { _off = 0; _fetch(); }, icon: const Icon(Icons.search))),
             onSubmitted: (_) { _off = 0; _fetch(); },
           ),
           if (_load) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kNeon)),
@@ -78,7 +78,7 @@ class _MoneyPageState extends State<MoneyPage> {
               pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('Order #${r['id'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text('Заказ №${r['id'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text('${r['email'] ?? ''} · ${r['status'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
                 ])),
                 Text('${r['amount'] ?? r['sum'] ?? ''}', style: const TextStyle(color: kNeon, fontWeight: FontWeight.w700)),
@@ -87,8 +87,8 @@ class _MoneyPageState extends State<MoneyPage> {
           )),
           if (_rows.isNotEmpty)
             Row(children: [
-              TextButton(onPressed: _off <= 0 || _load ? null : () { setState(() => _off = (_off - _lim).clamp(0, 1 << 30)); _fetch(); }, child: const Text('Prev')),
-              TextButton(onPressed: _load || _off + _rows.length >= _total ? null : () { setState(() => _off += _lim); _fetch(); }, child: const Text('Next')),
+              TextButton(onPressed: _off <= 0 || _load ? null : () { setState(() => _off = (_off - _lim).clamp(0, 1 << 30)); _fetch(); }, child: const Text('Назад')),
+              TextButton(onPressed: _load || _off + _rows.length >= _total ? null : () { setState(() => _off += _lim); _fetch(); }, child: const Text('Далее')),
             ]),
         ],
       ),
