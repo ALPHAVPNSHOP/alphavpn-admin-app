@@ -54,19 +54,19 @@ class _MiscPageState extends State<MiscPage> {
       context: context,
       builder: (d) => AlertDialog(
         backgroundColor: kSurface,
-        title: Text('Edit $key'),
+        title: Text('Изменить: $key'),
         content: TextField(
           controller: c,
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(signed: true),
           decoration: InputDecoration(
-            labelText: 'Value',
+            labelText: 'Значение',
             helperText: 'Allowed: ${item['min'] ?? '—'} … ${item['max'] ?? '—'}',
           ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d), child: const Text('Отмена')),
-          FilledButton(onPressed: () => Navigator.pop(d, int.tryParse(c.text.trim())), child: const Text('Save')),
+          FilledButton(onPressed: () => Navigator.pop(d, int.tryParse(c.text.trim())), child: const Text('Сохранить')),
         ],
       ),
     );
@@ -82,7 +82,7 @@ class _MiscPageState extends State<MiscPage> {
       final r = await Api(widget.token).patch('/api/admin/mobile/settings', {key: v});
       if (mounted && r is Map) {
         setState(() => _data = Map<String, dynamic>.from(r));
-        toast(context, 'Saved');
+        toast(context, 'Сохранено');
       }
     } catch (e) {
       if (mounted) toast(context, '$e', err: true);
@@ -105,7 +105,7 @@ class _MiscPageState extends State<MiscPage> {
               padding: const EdgeInsets.only(bottom: 8),
               child: NeonCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(r['action']?.toString() ?? r['event']?.toString() ?? 'event', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text(r['action']?.toString() ?? r['событие']?.toString() ?? 'событие', style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text('${r['actor'] ?? r['admin'] ?? ''} · ${r['created_at'] ?? r['time'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
                 ]),
               ),
@@ -137,7 +137,7 @@ class _MiscPageState extends State<MiscPage> {
           )),
           if (widget.kind == 'settings' && editable.isNotEmpty) ...[
             const SizedBox(height: 8),
-            const Text('Editable', style: TextStyle(fontWeight: FontWeight.w900)),
+            const Text('Доступно для изменения', style: TextStyle(fontWeight: FontWeight.w900)),
             const SizedBox(height: 8),
             ...editable.map((item) => Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -145,7 +145,7 @@ class _MiscPageState extends State<MiscPage> {
                 child: Row(children: [
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Text('${item['key']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                    Text('now ${item['value']} · ${item['min']}–${item['max']}', style: const TextStyle(color: kFog, fontSize: 12)),
+                    Text('Сейчас: ${item['value']} · диапазон ${item['min']}–${item['max']}', style: const TextStyle(color: kFog, fontSize: 12)),
                   ])),
                   IconButton(onPressed: () => _save(item), icon: const Icon(Icons.edit, color: kNeon)),
                 ]),
