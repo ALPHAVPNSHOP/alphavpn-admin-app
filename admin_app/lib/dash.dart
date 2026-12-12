@@ -37,6 +37,10 @@ class _DashPageState extends State<DashPage> {
     final users = _d?['users'] is Map ? Map<String, dynamic>.from(_d!['users'] as Map) : <String, dynamic>{};
     final rawRecent = _d?['recent_orders'] ?? _d?['recent'];
     final recent = rawRecent is List ? rawRecent : const [];
+    final rawByDay = _d?['by_day'];
+    final byDay = rawByDay is List ? rawByDay.whereType<Map>().toList() : const [];
+    final revenueValues = byDay.map((e) => (e['revenue'] as num?)?.toDouble() ?? 0.0).toList();
+    final maxRevenue = revenueValues.isEmpty ? 1.0 : revenueValues.fold<double>(1.0, (a, b) => a > b ? a : b);
 
     return RefreshIndicator(
       onRefresh: _fetch,
@@ -70,12 +74,41 @@ class _DashPageState extends State<DashPage> {
             const SizedBox(width: 10),
             Expanded(child: _metric('Выручка', '${orders['revenue'] ?? '—'} ₽', kWarn)),
           ]),
+          const SizedBox(height: 10),
+          Row(children: [
+            Expanded(child: _metric('Email подтверждены', '${users['verified'] ?? '—'}', kNeon)),
+            const SizedBox(width: 10),
+            Expanded(child: _metric('Ожидают оплату', '${orders['pending'] ?? '—'}', kWarn)),
+          ]),
           const SizedBox(height: 16),
           const Text('Быстрый переход', style: TextStyle(fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
           _jump('Клиенты', Icons.people, () => widget.go(1)),
           _jump('Подписки', Icons.key, () => widget.go(2)),
           _jump('Поддержка', Icons.support_agent, () => widget.go(4)),
+          const SizedBox(height: 16),
+          const Text('Выручка за последние дни', style: TextStyle(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          if (byDay.isEmpty) const EmptyBox('Нет данных по дням')
+          else NeonCard(
+            child: Column(children: [
+              ...byDay.map((raw) {
+                final day = raw['day']?.toString() ?? '—';
+                final revenue = (raw['revenue'] as num?)?.toDouble() ?? 0.0;
+                final ratio = (revenue / maxRevenue).clamp(0.0, 1.0);
+                return Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 5),
+                  child: Row(children: [
+                    SizedBox(width: 78, child: Text(day, style: const TextStyle(color: kFog, fontSize: 11))),
+                    Expanded(child: LinearProgressIndicator(value: ratio, minHeight: 7, backgroundColor: kElev)),
+                    const SizedBox(width: 8),
+                    SizedBox(width: 72, child: Text('${revenue.toStringAsFixed(0)} ₽',
+                      textAlign: TextAlign.end, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700))),
+                  ]),
+                );
+              }),
+            ]),
+          ),
           const SizedBox(height: 16),
           const Text('Последние заказы', style: TextStyle(fontWeight: FontWeight.w900)),
           const SizedBox(height: 8),
