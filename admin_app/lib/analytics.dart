@@ -8,7 +8,7 @@ class AnalyticsPage extends StatefulWidget {
 }
 
 class _AnalyticsPageState extends State<AnalyticsPage> {
-  int _days = 30;
+  int _days = 14;
   bool _loading = true;
   String? _error;
   Map<String, dynamic> _data = {};
@@ -70,14 +70,11 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
   @override
   Widget build(BuildContext context) {
     final current = _data['current'] is Map ? Map<String, dynamic>.from(_data['current']) : <String, dynamic>{};
-    final previous = _data['previous'] is Map ? Map<String, dynamic>.from(_data['previous']) : <String, dynamic>{};
     final revenue = (_data['revenue_by_day'] as List? ?? const []).whereType<Map>().toList();
     final registrations = (_data['registrations_by_day'] as List? ?? const []).whereType<Map>().toList();
     final plans = (_data['top_plans'] as List? ?? const []).whereType<Map>().toList();
     final maxRevenue = revenue.fold<double>(1, (m, r) => _number(r['revenue']) > m ? _number(r['revenue']) : m);
     final maxUsers = registrations.fold<double>(1, (m, r) => _number(r['registrations']) > m ? _number(r['registrations']) : m);
-    final revenueDelta = _number(previous['revenue']) == 0 ? null :
-        ((_number(current['revenue']) - _number(previous['revenue'])) / _number(previous['revenue'])) * 100;
     return RefreshIndicator(
       onRefresh: _fetch,
       child: ListView(
@@ -182,18 +179,4 @@ class _AnalyticsPageState extends State<AnalyticsPage> {
     ]),
   );
 
-  Widget _compare(String label, dynamic current, dynamic previous, double? delta) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 5),
-    child: Row(children: [
-      Expanded(child: Text(label, style: const TextStyle(color: kFog, fontSize: 12))),
-      Text('${current ?? 0}', style: const TextStyle(fontWeight: FontWeight.w800)),
-      const SizedBox(width: 12),
-      Text('было ${previous ?? 0}', style: const TextStyle(color: kFog, fontSize: 11)),
-      if (delta != null) ...[
-        const SizedBox(width: 8),
-        Text('${delta >= 0 ? '+' : ''}${delta.toStringAsFixed(1)}%',
-          style: TextStyle(color: delta >= 0 ? kNeon : kHot, fontSize: 11, fontWeight: FontWeight.w800)),
-      ],
-    ]),
-  );
 }
