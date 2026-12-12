@@ -57,32 +57,30 @@ class _MiscPageState extends State<MiscPage> {
       setState(() => _err = null);
     }
     try {
-      final r = widget.kind == 'servers'
-          ? await Future.wait([
-              Api(widget.token).get(_path),
-              Api(widget.token).get('/api/admin/mobile/v2/diagnostics'),
-              Api(widget.token).get('/api/admin/mobile/v2/monitoring'),
-            ])
-          : widget.kind == 'notifications'
-              ? await Future.wait([
-                  Api(widget.token).get(_path),
-                  Api(widget.token).get('/api/admin/mobile/v2/reconciliation'),
-                ])
-              : await Api(widget.token).get(_path);
+      final r = await Api(widget.token).get(_path);
       if (!mounted) return;
-      if (widget.kind == 'servers' && r is List && r.length == 3) {
-        final server = r[0] is Map ? Map<String, dynamic>.from(r[0] as Map) : <String, dynamic>{};
-        server['diagnostics'] = r[1] is Map ? Map<String, dynamic>.from(r[1] as Map) : <String, dynamic>{};
-        server['monitoring'] = r[2] is Map ? Map<String, dynamic>.from(r[2] as Map) : <String, dynamic>{};
-        setState(() { _data = server; _list = []; });
-      } else if (widget.kind == 'notifications' && r is List && r.length == 2) {
-        final items = asMaps(r[0]);
-        final anomalies = asMaps(r[1]).map((item) => <String, dynamic>{...item, 'type': 'paid_unprovisioned'});
-        setState(() { _list = [...items, ...anomalies]; _data = null; });
-      } else if (widget.kind == 'audit') {
+      if (widget.kind == 'audit') {
         setState(() { _list = asMaps(r); _data = null; });
       } else if (widget.kind == 'notifications') {
-        setState(() { _list = asMaps(r); _data = null; });
+        final config = r is Map ? Map<String, dynamic>.from(r) : <String, dynamic>{};
+        final labels = <String, String>{
+          'email': 'Email-уведомления',
+          'telegram': 'Telegram-уведомления',
+          'max_messenger': 'MAX-уведомления',
+          'push': 'Push-уведомления',
+        };
+        final items = labels.entries.map((entry) {
+          final enabled = config[entry.key] == true;
+          return <String, dynamic>{
+            'type': 'config',
+            'title': entry.value,
+            'detail': enabled ? 'Настроено' : 'Не настроено',
+          };
+        }).toList();
+        if (config['push_note'] != null) {
+          items.add({'type': 'config', 'title': 'Push', 'detail': config['push_note']});
+        }
+        setState(() { _list = items; _data = null; });
       } else if (r is Map) {
         setState(() { _data = Map<String, dynamic>.from(r); _list = []; });
       }
@@ -147,30 +145,18 @@ class _MiscPageState extends State<MiscPage> {
                   Text(
                     widget.kind == 'audit'
                       ? (r['action']?.toString() ?? 'Событие')
-                      : (r['type'] == 'expiring'
-                        ? 'Подписка скоро истекает'
-                        : r['type'] == 'expired'
-                            ? 'Подписка истекла'
-                            : r['type'] == 'paid_unprovisioned'
-                                ? 'Оплата прошла, VPN не выдан'
-                                : 'Платёж ожидает обработки'),
+                      : (r['title']?.toString() ?? 'Уведомление'),
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(
                     widget.kind == 'audit'
                       ? '${r['username'] ?? ''} · ${r['ts'] ?? ''}'
-                      : '${r['email'] ?? '—'} · заказ #${r['id'] ?? '—'}',
+                      : (r['detail']?.toString() ?? ''),
                     style: const TextStyle(color: kFog, fontSize: 12),
                   ),
                   if ((r['detail'] ?? '').toString().isNotEmpty)
                     Text('${r['detail']}', style: const TextStyle(color: kFog, fontSize: 12)),
-                  if (widget.kind == 'notifications')
-                    Text(
-                      r['type'] == 'paid_unprovisioned'
-                          ? 'Оплачен: ${r['paid_at'] ?? r['created_at'] ?? '—'} · Выдача: ${r['provisioning_status'] ?? 'не указана'}'
-                          : '${r['expires_at'] ?? r['created_at'] ?? ''}',
-                      style: const TextStyle(color: kFog, fontSize: 12),
-                    ),
+
                 ]),
               ),
             )),
