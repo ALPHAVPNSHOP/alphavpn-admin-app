@@ -32,6 +32,44 @@ class _AdminHomeState extends State<AdminHome> {
     return 4;
   }
 
+  Future<void> _showMoreSections() async {
+    const indexes = [3, 5, 6, 7, 8];
+    final selected = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => FractionallySizedBox(
+        heightFactor: .72,
+        child: Container(
+          decoration: BoxDecoration(
+            color: _panel,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            border: Border.all(color: _accent.withValues(alpha: .16)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+              children: [
+                const Text('Все разделы', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 12),
+                ...indexes.map((i) {
+                  final s = _sections[i];
+                  return ListTile(
+                    leading: Icon(s.icon, color: _accent),
+                    title: Text(s.title),
+                    onTap: () => Navigator.pop(sheetContext, i),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (selected != null && mounted) setState(() => _index = selected);
+  }
+
   @override
   Widget build(BuildContext context) {
     final section = _sections[_index];
@@ -52,9 +90,6 @@ class _AdminHomeState extends State<AdminHome> {
                   end: Alignment.bottomRight,
                 ),
                 borderRadius: BorderRadius.circular(13),
-                boxShadow: [
-                  BoxShadow(color: _accent.withValues(alpha: .18), blurRadius: 18, spreadRadius: 1),
-                ],
               ),
               child: const Icon(Icons.shield_rounded, color: Color(0xFF07130F), size: 23),
             ),
@@ -76,18 +111,53 @@ class _AdminHomeState extends State<AdminHome> {
         ),
         actions: [
           IconButton(
-            tooltip: 'Выйти из панели',
+            tooltip: 'Выйти',
             onPressed: widget.onLogout,
             icon: const Icon(Icons.logout_rounded),
           ),
           const SizedBox(width: 8),
         ],
       ),
-      body: Center(
-        child: Text(
-          'Модуль «${section.title}» — полная версия screens_home подключается следующим коммитом.',
-          textAlign: TextAlign.center,
-        ),
+      body: Row(
+        children: [
+          if (wide)
+            SizedBox(
+              width: 240,
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                children: [
+                  for (var i = 0; i < _sections.length; i++)
+                    ListTile(
+                      selected: _index == i,
+                      leading: Icon(_sections[i].icon),
+                      title: Text(_sections[i].title, style: const TextStyle(fontSize: 13)),
+                      onTap: () => setState(() => _index = i),
+                    ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 220),
+              child: _index == 0
+                  ? OverviewPage(
+                      key: const ValueKey('overview'),
+                      token: widget.token,
+                      onNavigate: (index) => setState(() => _index = index),
+                    )
+                  : section.keyName == 'support'
+                      ? SupportPage(key: const ValueKey('support'), token: widget.token)
+                      : {'servers', 'notifications', 'settings'}.contains(section.keyName)
+                          ? _StatusPage(key: ValueKey(section.keyName), section: section, token: widget.token)
+                          : _ModulePage(
+                              key: ValueKey(section.keyName),
+                              section: section,
+                              token: widget.token,
+                              initialQuery: _sectionQueries[section.keyName],
+                            ),
+            ),
+          ),
+        ],
       ),
       bottomNavigationBar: !wide
           ? NavigationBar(
@@ -95,7 +165,7 @@ class _AdminHomeState extends State<AdminHome> {
               selectedIndex: _mobileSelectedIndex,
               onDestinationSelected: (value) {
                 if (value == 4) {
-                  setState(() => _index = 3);
+                  _showMoreSections();
                 } else {
                   const indexes = [0, 1, 2, 4];
                   setState(() => _index = indexes[value]);
