@@ -13,7 +13,7 @@ class _CommandShellState extends State<CommandShell> {
   String? _uq, _sq, _oq;
   late final List<Widget?> _pageCache = List<Widget?>.filled(9, null);
 
-  static const _titles = ['Dashboard', 'Users', 'Subs', 'Orders', 'Support', 'Nodes', 'Alerts', 'Audit', 'Config'];
+  static const _titles = ['Обзор', 'Клиенты', 'Подписки', 'Заказы', 'Поддержка', 'Серверы', 'Уведомления', 'Аудит', 'Настройки'];
   static const _icons = [
     Icons.dashboard_outlined, Icons.people_outline, Icons.key_outlined,
     Icons.payments_outlined, Icons.support_agent_outlined, Icons.dns_outlined,
@@ -65,8 +65,8 @@ class _CommandShellState extends State<CommandShell> {
             const Text('ALPHA ADMIN', style: TextStyle(fontSize: 10, letterSpacing: 2, color: kHot, fontWeight: FontWeight.w900)),
             Text(_titles[_tab], style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
           ])),
-          IconButton(tooltip: 'Global search', onPressed: _search, icon: const Icon(Icons.search)),
-          IconButton(tooltip: 'Sign out', onPressed: () => widget.onLogout(), icon: const Icon(Icons.logout)),
+          IconButton(tooltip: 'Поиск по системе', onPressed: _search, icon: const Icon(Icons.search)),
+          IconButton(tooltip: 'Выйти', onPressed: () => widget.onLogout(), icon: const Icon(Icons.logout)),
         ]),
       ),
       Expanded(child: IndexedStack(index: _tab, children: children)),
@@ -124,11 +124,11 @@ class _CommandShellState extends State<CommandShell> {
           }
         },
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Dash'),
-          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Users'),
-          NavigationDestination(icon: Icon(Icons.key_outlined), selectedIcon: Icon(Icons.key), label: 'Subs'),
-          NavigationDestination(icon: Icon(Icons.payments_outlined), selectedIcon: Icon(Icons.payments), label: 'Pay'),
-          NavigationDestination(icon: Icon(Icons.more_horiz), selectedIcon: Icon(Icons.more_horiz), label: 'More'),
+          NavigationDestination(icon: Icon(Icons.dashboard_outlined), selectedIcon: Icon(Icons.dashboard), label: 'Обзор'),
+          NavigationDestination(icon: Icon(Icons.people_outline), selectedIcon: Icon(Icons.people), label: 'Клиенты'),
+          NavigationDestination(icon: Icon(Icons.key_outlined), selectedIcon: Icon(Icons.key), label: 'Подписки'),
+          NavigationDestination(icon: Icon(Icons.payments_outlined), selectedIcon: Icon(Icons.payments), label: 'Оплата'),
+          NavigationDestination(icon: Icon(Icons.more_horiz), selectedIcon: Icon(Icons.more_horiz), label: 'Ещё'),
         ],
       ),
     );
