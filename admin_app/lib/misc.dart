@@ -61,7 +61,7 @@ class _MiscPageState extends State<MiscPage> {
           keyboardType: const TextInputType.numberWithOptions(signed: true),
           decoration: InputDecoration(
             labelText: 'Значение',
-            helperText: 'Allowed: ${item['min'] ?? '—'} … ${item['max'] ?? '—'}',
+            helperText: 'Допустимо: ${item['min'] ?? '—'} … ${item['max'] ?? '—'}',
           ),
         ),
         actions: [
@@ -106,7 +106,11 @@ class _MiscPageState extends State<MiscPage> {
               child: NeonCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(r['action']?.toString() ?? r['событие']?.toString() ?? 'событие', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text('${r['actor'] ?? r['admin'] ?? ''} · ${r['created_at'] ?? r['time'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
+                  Text('${r['username'] ?? r['actor'] ?? r['admin'] ?? ''} · ${r['ts'] ?? r['created_at'] ?? r['time'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
+                  if ((r['detail'] ?? '').toString().isNotEmpty)
+                    Text('${r['detail']}', style: const TextStyle(color: kFog, fontSize: 12)),
+                  if ((r['ip'] ?? '').toString().isNotEmpty)
+                    Text('IP: ${r['ip']}', style: const TextStyle(color: kFog, fontSize: 11)),
                 ]),
               ),
             )),
