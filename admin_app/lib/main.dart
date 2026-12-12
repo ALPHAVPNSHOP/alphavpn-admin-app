@@ -12,6 +12,7 @@ part 'ui.dart';
 part 'auth.dart';
 part 'shell.dart';
 part 'dash.dart';
+part 'analytics.dart';
 part 'users.dart';
 part 'subs.dart';
 part 'money.dart';
