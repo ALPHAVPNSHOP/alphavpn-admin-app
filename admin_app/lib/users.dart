@@ -118,7 +118,7 @@ class _UsersPageState extends State<UsersPage> {
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(r['email']?.toString() ?? r['username']?.toString() ?? '#${r['id']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text('${r['status'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
+                  Text(ruStatus(r['status']), style: const TextStyle(color: kFog, fontSize: 12)),
                 ])),
                 const Icon(Icons.chevron_right, color: kFog),
               ]),
