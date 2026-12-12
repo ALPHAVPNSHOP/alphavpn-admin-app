@@ -5,38 +5,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
-part 'theme_part.dart';
-part 'api_part.dart';
-part 'widgets_part.dart';
-part 'glow_part.dart';
-part 'screens_auth_part.dart';
-part 'screens_home_part.dart';
-part 'screens_overview_part.dart';
-part 'screens_users_part.dart';
-part 'screens_subs_part.dart';
-part 'screens_orders_part.dart';
-part 'screens_support_part.dart';
-part 'screens_status_part.dart';
+part 'theme.dart';
+part 'api.dart';
+part 'ui.dart';
+part 'auth.dart';
+part 'shell.dart';
+part 'dash.dart';
+part 'users.dart';
+part 'subs.dart';
+part 'money.dart';
+part 'help.dart';
+part 'misc.dart';
 
-void main() => runApp(const AlphaAdminApp());
+void main() => runApp(const AlphaAdminRoot());
 
-class AlphaAdminApp extends StatelessWidget {
-  const AlphaAdminApp({super.key});
-
+class AlphaAdminRoot extends StatelessWidget {
+  const AlphaAdminRoot({super.key});
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'AlphaVPN Admin',
+      title: 'Alpha Admin',
       debugShowCheckedModeBanner: false,
-      theme: buildAdminTheme(),
-      builder: (context, child) => Stack(
-        fit: StackFit.expand,
-        children: [
-          const _AmbientGlow(),
-          if (child != null) child,
-        ],
-      ),
-      home: const AppGate(),
+      theme: neonTheme(),
+      home: const SessionGate(),
     );
   }
 }
