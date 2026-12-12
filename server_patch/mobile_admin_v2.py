@@ -123,6 +123,29 @@ async def support_ticket_close(tid: str, request: Request, admin=Depends(mobile_
     return {"ok": True}
 
 
+@router.get("/users")
+async def users(
+    q_: Optional[str] = None,
+    limit: int = 40,
+    offset: int = 0,
+    admin=Depends(mobile_admin),
+):
+    limit, offset = max(1, min(limit, 100)), max(0, offset)
+    where, params = [], []
+    if q_:
+        where.append("(email LIKE ? OR CAST(id AS TEXT) LIKE ?)")
+        params.extend([f"%{q_}%", f"%{q_}%"])
+    clause = " WHERE " + " AND ".join(where) if where else ""
+    total = await q(f"SELECT COUNT(*) n FROM users{clause}", tuple(params), one=True)
+    rows = await q(
+        f"""SELECT id,email,email_verified,created_at,
+                   (SELECT COUNT(*) FROM orders o WHERE o.user_id=users.id) orders_count
+            FROM users{clause} ORDER BY id DESC LIMIT ? OFFSET ?""",
+        tuple(params + [limit, offset]),
+    )
+    return {"total": total["n"], "items": rows}
+
+
 @router.get("/users/{uid}")
 async def user_detail(uid: int, admin=Depends(mobile_admin)):
     user = await q(
