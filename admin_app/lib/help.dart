@@ -126,7 +126,7 @@ class _HelpPageState extends State<HelpPage> {
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(t['subject']?.toString() ?? 'Обращение', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text('${t['email'] ?? ''} · ${t['status'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
+                  Text('${t['email'] ?? ''} · ${ruStatus(t['status'])}', style: const TextStyle(color: kFog, fontSize: 12)),
                 ])),
                 const Icon(Icons.chevron_right, color: kFog),
               ]),
