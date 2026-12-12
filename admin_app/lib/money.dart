@@ -24,6 +24,16 @@ class _MoneyPageState extends State<MoneyPage> {
   }
 
   @override
+  void didUpdateWidget(covariant MoneyPage old) {
+    super.didUpdateWidget(old);
+    if (widget.q != old.q) {
+      _c.text = widget.q ?? '';
+      _off = 0;
+      _fetch();
+    }
+  }
+
+  @override
   void dispose() { _c.dispose(); super.dispose(); }
 
   Future<void> _fetch() async {
