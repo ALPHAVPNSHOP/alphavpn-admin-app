@@ -76,7 +76,7 @@ class _SubsPageState extends State<SubsPage> {
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Подписка №$id', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-            Text('${r['status'] ?? ''} · ${r['email'] ?? ''}', style: const TextStyle(color: kFog)),
+            Text('${ruStatus(r['status'])} · ${r['email'] ?? ''}', style: const TextStyle(color: kFog)),
             const SizedBox(height: 14),
             FilledButton(
               onPressed: () async {
