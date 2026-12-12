@@ -2,54 +2,26 @@ part of 'main.dart';
 
 class _AmbientGlow extends StatelessWidget {
   const _AmbientGlow();
-
   @override
   Widget build(BuildContext context) => IgnorePointer(
-    child: Stack(
-      children: [
-        Positioned(
-          top: -150,
-          right: -120,
-          child: Container(
-            width: 360,
-            height: 360,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [_accentBlue.withValues(alpha: .11), Colors.transparent],
-              ),
-            ),
-          ),
+    child: DecoratedBox(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF04070E), Color(0xFF07101C), Color(0xFF0A0E1A)],
         ),
-        Positioned(
-          bottom: -180,
-          left: -150,
-          child: Container(
-            width: 420,
-            height: 420,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [_accent.withValues(alpha: .075), Colors.transparent],
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          top: 220,
-          left: -190,
-          child: Container(
-            width: 300,
-            height: 300,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                colors: [_accentViolet.withValues(alpha: .055), Colors.transparent],
-              ),
-            ),
-          ),
-        ),
-      ],
+      ),
+      child: Stack(children: [
+        Positioned(top: -160, right: -100, child: _blob(380, _accent2.withValues(alpha: .12))),
+        Positioned(bottom: -200, left: -140, child: _blob(440, _accent.withValues(alpha: .08))),
+        Positioned(top: 240, left: -180, child: _blob(320, _accent3.withValues(alpha: .06))),
+      ]),
     ),
+  );
+
+  Widget _blob(double size, Color color) => Container(
+    width: size, height: size,
+    decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [color, Colors.transparent])),
   );
 }
