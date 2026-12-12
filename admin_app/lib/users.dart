@@ -81,6 +81,8 @@ class _UsersPageState extends State<UsersPage> {
                   style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
                 Text('ID: $id · создан: ${user['created_at'] ?? '—'}',
                   style: const TextStyle(color: kFog, fontSize: 12)),
+                if ((row['telegram'] ?? '').toString().isNotEmpty)
+                  Text('Telegram: ${row['telegram']}', style: const TextStyle(color: kFog, fontSize: 12)),
                 const SizedBox(height: 8),
                 Text('Email: ${user['email_verified'] == true || user['email_verified'] == 1 ? 'подтверждён' : 'не подтверждён'}',
                   style: const TextStyle(color: kNeon)),
