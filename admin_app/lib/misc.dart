@@ -131,7 +131,7 @@ class _MiscPageState extends State<MiscPage> {
             child: NeonCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(e.key, style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text('${e.value}', style: const TextStyle(color: kFog, fontSize: 13)),
+                Text(ruStatus(e.value), style: const TextStyle(color: kFog, fontSize: 13)),
               ]),
             ),
           )),
