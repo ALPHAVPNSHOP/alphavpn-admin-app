@@ -95,7 +95,7 @@ class _DashPageState extends State<DashPage> {
               ...byDay.map((raw) {
                 final day = raw['day']?.toString() ?? '—';
                 final revenue = (raw['revenue'] as num?)?.toDouble() ?? 0.0;
-                final ratio = (revenue / maxRevenue).clamp(0.0, 1.0);
+                final ratio = (revenue / maxRevenue).clamp(0.0, 1.0).toDouble();
                 return Padding(
                   padding: const EdgeInsets.symmetric(vertical: 5),
                   child: Row(children: [
