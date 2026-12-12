@@ -63,6 +63,7 @@ All routes require the existing mobile Bearer token:
 - GET /api/admin/mobile/v2/support/tickets/{id}
 - POST /api/admin/mobile/v2/support/tickets/{id}/reply
 - POST /api/admin/mobile/v2/support/tickets/{id}/close
+- GET /api/admin/mobile/v2/orders/{order_id}
 - GET /api/admin/mobile/v2/users/{id}
 - GET /api/admin/mobile/v2/users/{id}/orders
 - POST /api/admin/mobile/v2/users/{id}/verify
