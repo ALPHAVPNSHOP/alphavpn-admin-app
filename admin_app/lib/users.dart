@@ -59,15 +59,12 @@ class _UsersPageState extends State<UsersPage> {
     final id = row['id']?.toString();
     if (id == null) return;
     try {
-      final results = await Future.wait([
-        Api(widget.token).get('/api/admin/mobile/v2/users/$id'),
-        Api(widget.token).get('/api/admin/mobile/v2/users/$id/orders?limit=20'),
-      ]);
+      final result = await Api(widget.token).get('/api/admin/mobile/v2/users/$id');
       if (!mounted) return;
-      final detail = results[0] is Map ? Map<String, dynamic>.from(results[0] as Map) : <String, dynamic>{};
+      final detail = result is Map ? Map<String, dynamic>.from(result) : <String, dynamic>{};
       final user = detail['user'] is Map ? Map<String, dynamic>.from(detail['user'] as Map) : row;
       final stats = detail['stats'] is Map ? Map<String, dynamic>.from(detail['stats'] as Map) : <String, dynamic>{};
-      final orders = asMaps(results[1]);
+      final orders = asMaps(detail['orders']);
       await showModalBottomSheet(
         context: context,
         isScrollControlled: true,
@@ -132,7 +129,7 @@ class _UsersPageState extends State<UsersPage> {
                     }
                     if (!mounted || !await ask(context, 'Сбросить пароль и завершить все сессии пользователя?')) return;
                     try {
-                      await Api(widget.token).post('/api/admin/mobile/v2/users/$id/password', {'password': password});
+                      await Api(widget.token).post('/api/admin/mobile/v2/users/$id/password', {'new_password': password});
                       if (sheetContext.mounted) Navigator.pop(sheetContext);
                       if (mounted) toast(context, 'Пароль изменён, все сессии завершены');
                     } catch (e) {
@@ -179,7 +176,7 @@ class _UsersPageState extends State<UsersPage> {
           TextField(
             controller: _c,
             decoration: InputDecoration(
-              hintText: 'Поиск по email, ID или Telegram',
+              hintText: 'Поиск по email',
               suffixIcon: IconButton(onPressed: () { _off = 0; _fetch(); }, icon: const Icon(Icons.search)),
             ),
             onSubmitted: (_) { _off = 0; _fetch(); },
