@@ -39,7 +39,7 @@ class _UsersPageState extends State<UsersPage> {
   Future<void> _fetch() async {
     setState(() { _load = true; _err = null; });
     try {
-      final p = <String, String>{'limit': '$_lim', 'offset': '$_off', 'status': 'all'};
+      final p = <String, String>{'limit': '$_lim', 'offset': '$_off'};
       if (_c.text.trim().isNotEmpty) p['q_'] = _c.text.trim();
       final data = await Api(widget.token).get('/api/admin/mobile/users?${Uri(queryParameters: p).query}');
       if (mounted) {
@@ -55,41 +55,6 @@ class _UsersPageState extends State<UsersPage> {
     }
   }
 
-  Future<void> _act(String id, String action, {bool confirm = false}) async {
-    if (confirm && !await ask(context, 'Подтвердить действие: ${ruAction(action)}?')) return;
-    try {
-      await Api(widget.token).post('/api/admin/mobile/users/$id/$action');
-      if (mounted) toast(context, 'Выполнено: ${ruAction(action)}');
-      await _fetch();
-    } catch (e) {
-      if (mounted) toast(context, '$e', err: true);
-    }
-  }
-
-  void _sheet(Map<String, dynamic> r) {
-    final id = r['id']?.toString();
-    if (id == null) return;
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: kSurface,
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(r['email']?.toString() ?? 'Пользователь $id', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-            Text('Статус: ${ruStatus(r['status'])}', style: const TextStyle(color: kFog)),
-            const SizedBox(height: 14),
-            FilledButton(onPressed: () { Navigator.pop(c); _act(id, 'verify'); }, child: const Text('Подтвердить email')),
-            const SizedBox(height: 8),
-            OutlinedButton(onPressed: () { Navigator.pop(c); _act(id, 'block', confirm: true); }, child: const Text('Заблокировать')),
-            const SizedBox(height: 8),
-            OutlinedButton(onPressed: () { Navigator.pop(c); _act(id, 'unblock'); }, child: const Text('Разблокировать')),
-          ]),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
@@ -100,7 +65,7 @@ class _UsersPageState extends State<UsersPage> {
           TextField(
             controller: _c,
             decoration: InputDecoration(
-              hintText: 'Поиск клиентов',
+              hintText: 'Поиск по email или ID',
               suffixIcon: IconButton(onPressed: () { _off = 0; _fetch(); }, icon: const Icon(Icons.search)),
             ),
             onSubmitted: (_) { _off = 0; _fetch(); },
@@ -111,16 +76,16 @@ class _UsersPageState extends State<UsersPage> {
           ..._rows.map((r) => Padding(
             padding: const EdgeInsets.only(top: 8),
             child: NeonCard(
-              onTap: () => _sheet(r),
               pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(children: [
                 CircleAvatar(backgroundColor: kNeon.withValues(alpha: .12), child: const Icon(Icons.person, color: kNeon, size: 18)),
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(r['email']?.toString() ?? r['username']?.toString() ?? '#${r['id']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text(ruStatus(r['status']), style: const TextStyle(color: kFog, fontSize: 12)),
+                  Text(r['email']?.toString() ?? 'Пользователь #${r['id'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text('ID: ${r['id'] ?? '—'} · Заказов: ${r['orders_count'] ?? 0}', style: const TextStyle(color: kFog, fontSize: 12)),
+                  Text(r['email_verified'] == true || r['email_verified'] == 1 ? 'Email подтверждён' : 'Email не подтверждён',
+                    style: TextStyle(color: r['email_verified'] == true || r['email_verified'] == 1 ? kNeon : kWarn, fontSize: 12)),
                 ])),
-                const Icon(Icons.chevron_right, color: kFog),
               ]),
             ),
           )),
