@@ -87,18 +87,10 @@ class _HelpPageState extends State<HelpPage> {
               ),
               const SizedBox(height: 8),
               if (t['status']?.toString() == 'closed')
-                OutlinedButton(
-                  onPressed: () async {
-                    if (!await ask(context, 'Открыть обращение повторно?')) return;
-                    try {
-                      await Api(widget.token).post('$path/reopen');
-                      if (c.mounted) Navigator.pop(c);
-                      await _fetch();
-                    } catch (e) {
-                      if (mounted) toast(context, '$e', err: true);
-                    }
-                  },
-                  child: const Text('Переоткрыть обращение'),
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 8),
+                  child: Text('Обращение закрыто. Повторное открытие не поддерживается текущим API.',
+                    style: TextStyle(color: kFog, fontSize: 12)),
                 )
               else
                 OutlinedButton(
@@ -134,7 +126,7 @@ class _HelpPageState extends State<HelpPage> {
           TextField(
             controller: _search,
             decoration: InputDecoration(
-              hintText: 'Поиск по номеру, email или теме',
+              hintText: 'Фильтр по статусу обращения',
               suffixIcon: IconButton(
                 onPressed: _fetch,
                 icon: const Icon(Icons.search),
