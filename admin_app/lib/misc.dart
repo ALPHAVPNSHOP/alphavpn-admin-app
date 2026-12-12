@@ -18,6 +18,7 @@ class MiscPage extends StatefulWidget {
 
 class _MiscPageState extends State<MiscPage> {
   bool _load = true;
+  Timer? _poll;
   String? _err;
   Map<String, dynamic>? _data;
   List<Map<String, dynamic>> _list = [];
@@ -35,10 +36,26 @@ class _MiscPageState extends State<MiscPage> {
   void initState() {
     super.initState();
     _fetch();
+    if (widget.kind == 'servers') {
+      _poll = Timer.periodic(const Duration(seconds: 15), (_) {
+        if (mounted && !_load) _fetch(silent: true);
+      });
+    }
   }
 
-  Future<void> _fetch() async {
-    setState(() { _load = true; _err = null; });
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _fetch({bool silent = false}) async {
+    if (!silent) {
+      setState(() { _load = true; _err = null; });
+    } else {
+      if (_load) return;
+      setState(() => _err = null);
+    }
     try {
       final r = widget.kind == 'servers'
           ? await Future.wait([
@@ -72,7 +89,7 @@ class _MiscPageState extends State<MiscPage> {
     } catch (e) {
       if (mounted) setState(() => _err = '$e');
     } finally {
-      if (mounted) setState(() => _load = false);
+      if (mounted && !silent) setState(() => _load = false);
     }
   }
 
