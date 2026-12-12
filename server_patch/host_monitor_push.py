@@ -53,10 +53,9 @@ def main() -> int:
     secret = os.getenv("ALPHA_MONITORING_HMAC_SECRET", "")
     if len(secret) < 32:
         raise RuntimeError("ALPHA_MONITORING_HMAC_SECRET must contain at least 32 characters")
-    url = os.getenv(
-        "ALPHA_MONITORING_URL",
-        "https://alphavpnshop.ru/api/admin/mobile/v2/monitoring/ingest",
-    )
+    url = os.getenv("ALPHA_MONITORING_URL", "").strip()
+    if not url.startswith("https://"):
+        raise RuntimeError("Set ALPHA_MONITORING_URL to an explicit HTTPS test endpoint")
     snapshot_path = first_existing("ALPHA_MONITORING_SNAPSHOT", SNAPSHOT_CANDIDATES)
     snapshot = read_json(snapshot_path, MAX_SNAPSHOT_BYTES)
     if not isinstance(snapshot.get("host"), dict) or not isinstance(snapshot.get("docker"), dict):
