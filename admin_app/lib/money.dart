@@ -55,6 +55,64 @@ class _MoneyPageState extends State<MoneyPage> {
     }
   }
 
+  Future<void> _open(Map<String, dynamic> row) async {
+    final id = row['id']?.toString();
+    if (id == null) return;
+    try {
+      final data = await Api(widget.token).get('/api/admin/mobile/v2/orders/$id');
+      final order = data is Map && data['order'] is Map
+          ? Map<String, dynamic>.from(data['order'] as Map)
+          : row;
+      if (!mounted) return;
+      await showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: kSurface,
+        builder: (c) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: SingleChildScrollView(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Text('Заказ #${order['id'] ?? id}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+                Text('${order['email'] ?? '—'} · ${order['amount'] ?? 0} ₽',
+                  style: const TextStyle(color: kNeon, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 12),
+                _detail('Статус заказа', ruStatus(order['status'])),
+                _detail('Тариф', order['plan_name_snapshot'] ?? order['plan_id']),
+                _detail('Провайдер', order['payment_provider']),
+                _detail('Способ оплаты', order['payment_method']),
+                _detail('Статус платежа', order['payment_status']),
+                _detail('Транзакция Platega', order['payment_transaction_id']),
+                _detail('Выдача доступа', order['provisioning_status']),
+                _detail('Обновление выдачи', order['provisioning_updated_at']),
+                _detail('Возврат', order['refund_status']),
+                _detail('Отзыв доступа после возврата', order['refund_revocation_status']),
+                _detail('Создан', order['created_at']),
+                _detail('Оплачен', order['paid_at']),
+                _detail('Подписка до', order['expires_at']),
+                _detail('Remnawave username', order['remnawave_username']),
+                if ((order['subscription_url'] ?? '').toString().isNotEmpty)
+                  SelectableText('Ссылка подписки: ${order['subscription_url']}',
+                    style: const TextStyle(color: kFog, fontSize: 12)),
+              ]),
+            ),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (mounted) toast(context, '$e', err: true);
+    }
+  }
+
+  Widget _detail(String label, dynamic value) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 5),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      SizedBox(width: 142, child: Text(label, style: const TextStyle(color: kFog, fontSize: 12))),
+      Expanded(child: Text(value?.toString().isNotEmpty == true ? value.toString() : '—',
+        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600))),
+    ]),
+  );
+
   @override
   Widget build(BuildContext context) {
     return RefreshIndicator(
@@ -75,13 +133,15 @@ class _MoneyPageState extends State<MoneyPage> {
           ..._rows.map((r) => Padding(
             padding: const EdgeInsets.only(top: 8),
             child: NeonCard(
+              onTap: () => _open(r),
               pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(children: [
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text('Заказ №${r['id'] ?? '—'}', style: const TextStyle(fontWeight: FontWeight.w800)),
                   Text('${r['email'] ?? ''} · ${ruStatus(r['status'])}', style: const TextStyle(color: kFog, fontSize: 12)),
                 ])),
-                Text('${r['amount'] ?? r['sum'] ?? ''}', style: const TextStyle(color: kNeon, fontWeight: FontWeight.w700)),
+                Text('${r['amount'] ?? r['sum'] ?? ''} ₽', style: const TextStyle(color: kNeon, fontWeight: FontWeight.w700)),
+                const Icon(Icons.chevron_right, color: kFog),
               ]),
             ),
           )),
@@ -89,6 +149,7 @@ class _MoneyPageState extends State<MoneyPage> {
             Row(children: [
               TextButton(onPressed: _off <= 0 || _load ? null : () { setState(() => _off = (_off - _lim).clamp(0, 1 << 30)); _fetch(); }, child: const Text('Назад')),
               TextButton(onPressed: _load || _off + _rows.length >= _total ? null : () { setState(() => _off += _lim); _fetch(); }, child: const Text('Далее')),
+              Text('Всего: $_total', style: const TextStyle(color: kFog, fontSize: 12)),
             ]),
         ],
       ),
