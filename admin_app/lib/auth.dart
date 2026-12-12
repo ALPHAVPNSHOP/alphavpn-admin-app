@@ -154,7 +154,7 @@ class _LoginViewState extends State<LoginView> {
                           onPressed: _busy ? null : _go,
                           child: _busy
                               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: kVoid))
-                              : const Text('ENTER'),
+                              : const Text('ВОЙТИ'),
                         ),
                       ),
                     ]),
