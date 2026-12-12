@@ -81,7 +81,7 @@ class _CommandShellState extends State<CommandShell> {
                   selectedIndex: _tab,
                   labelType: NavigationRailLabelType.all,
                   onDestinationSelected: _go,
-                  leading: const Padding(
+                  leading: Padding(
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     child: Icon(Icons.bolt, color: kHot, size: 28),
                   ),
