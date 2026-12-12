@@ -41,7 +41,7 @@ class _SubsPageState extends State<SubsPage> {
     try {
       final p = <String, String>{'limit': '$_lim', 'offset': '$_off'};
       if (_c.text.trim().isNotEmpty) p['q_'] = _c.text.trim();
-      final data = await Api(widget.token).get('/api/admin/mobile/subscriptions?${Uri(queryParameters: p).query}');
+      final data = await Api(widget.token).get('/api/admin/mobile/v2/subscriptions?${Uri(queryParameters: p).query}');
       if (mounted) {
         setState(() {
           _rows = asMaps(data);
@@ -57,7 +57,7 @@ class _SubsPageState extends State<SubsPage> {
 
   Future<void> _post(String id, String act, [Map<String, dynamic>? body]) async {
     try {
-      await Api(widget.token).post('/api/admin/mobile/subscriptions/$id/$act', body);
+      await Api(widget.token).post('/api/admin/mobile/v2/subscriptions/$id/$act', body);
       if (mounted) toast(context, 'Выполнено: ${ruAction(act)}');
       await _fetch();
     } catch (e) {
@@ -77,6 +77,8 @@ class _SubsPageState extends State<SubsPage> {
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             Text('Подписка №$id', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
             Text('${ruStatus(r['status'])} · ${r['email'] ?? ''}', style: const TextStyle(color: kFog)),
+            Text('Remnawave: ${r['remnawave_username'] ?? '—'}', style: const TextStyle(color: kFog, fontSize: 12)),
+            Text('Истекает: ${r['expires_at'] ?? '—'}', style: const TextStyle(color: kFog, fontSize: 12)),
             const SizedBox(height: 14),
             FilledButton(
               onPressed: () async {
@@ -131,7 +133,7 @@ class _SubsPageState extends State<SubsPage> {
         children: [
           TextField(
             controller: _c,
-            decoration: InputDecoration(hintText: 'Поиск подписок', suffixIcon: IconButton(onPressed: () { _off = 0; _fetch(); }, icon: const Icon(Icons.search))),
+            decoration: InputDecoration(hintText: 'Поиск по email, ID или Remnawave', suffixIcon: IconButton(onPressed: () { _off = 0; _fetch(); }, icon: const Icon(Icons.search))),
             onSubmitted: (_) { _off = 0; _fetch(); },
           ),
           if (_load) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kNeon)),
@@ -147,7 +149,7 @@ class _SubsPageState extends State<SubsPage> {
                 const SizedBox(width: 12),
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(r['email']?.toString() ?? r['remnawave_username']?.toString() ?? '#${r['id']}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text(ruStatus(r['status']), style: const TextStyle(color: kFog, fontSize: 12)),
+                  Text('${ruStatus(r['status'])} · до ${r['expires_at'] ?? '—'}', style: const TextStyle(color: kFog, fontSize: 12)),
                 ])),
                 const Icon(Icons.chevron_right, color: kFog),
               ]),
@@ -157,6 +159,7 @@ class _SubsPageState extends State<SubsPage> {
             Row(children: [
               TextButton(onPressed: _off <= 0 || _load ? null : () { setState(() => _off = (_off - _lim).clamp(0, 1 << 30)); _fetch(); }, child: const Text('Назад')),
               TextButton(onPressed: _load || _off + _rows.length >= _total ? null : () { setState(() => _off += _lim); _fetch(); }, child: const Text('Далее')),
+              Text('Всего: $_total', style: const TextStyle(color: kFog, fontSize: 12)),
             ]),
         ],
       ),
