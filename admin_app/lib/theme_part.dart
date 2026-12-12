@@ -23,7 +23,7 @@ ThemeData buildAdminTheme() {
     useMaterial3: true,
     visualDensity: VisualDensity.adaptivePlatformDensity,
     splashFactory: InkSparkle.splashFactory,
-    scaffoldBackgroundColor: Colors.transparent,
+    scaffoldBackgroundColor: _bg,
     colorScheme: const ColorScheme.dark(
       primary: _accent,
       secondary: _accent3,
