@@ -4,7 +4,10 @@ class Api {
   Api(this.token);
   final String? token;
 
-  Uri u(String p) => Uri.parse('$kApi$p');
+  String _compatPath(String path) =>
+      path.replaceFirst('/api/admin/mobile/v2/', '/api/admin/mobile/');
+
+  Uri u(String p) => Uri.parse('$kApi${_compatPath(p)}');
 
   Future<dynamic> get(String path) => _req(() => http.get(u(path), headers: _h));
   Future<dynamic> post(String path, [Map<String, dynamic>? body]) => _req(() => http.post(
