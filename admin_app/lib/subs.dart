@@ -118,6 +118,72 @@ class _SubsPageState extends State<SubsPage> {
               },
               child: const Text('Отозвать доступ', style: TextStyle(color: kHot)),
             ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () async {
+                Navigator.pop(c);
+                final status = await showDialog<String>(
+                  context: context,
+                  builder: (d) => AlertDialog(
+                    backgroundColor: kSurface,
+                    title: const Text('Статус подписки'),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(d), child: const Text('Отмена')),
+                      OutlinedButton(onPressed: () => Navigator.pop(d, 'DISABLED'), child: const Text('Отключить')),
+                      FilledButton(onPressed: () => Navigator.pop(d, 'ACTIVE'), child: const Text('Активировать')),
+                    ],
+                  ),
+                );
+                if (status != null && await ask(context, status == 'ACTIVE' ? 'Активировать доступ?' : 'Отключить доступ?')) {
+                  await _post(id, 'status', {'status': status});
+                }
+              },
+              child: const Text('Изменить статус'),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () async {
+                Navigator.pop(c);
+                final devices = TextEditingController(text: '0');
+                final traffic = TextEditingController(text: '0');
+                final limits = await showDialog<Map<String, int>>(
+                  context: context,
+                  builder: (d) => AlertDialog(
+                    backgroundColor: kSurface,
+                    title: const Text('Лимиты подписки'),
+                    content: Column(mainAxisSize: MainAxisSize.min, children: [
+                      TextField(controller: devices, keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Устройства (0 = без лимита)')),
+                      TextField(controller: traffic, keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: 'Трафик, ГБ (0 = без лимита)')),
+                    ]),
+                    actions: [
+                      TextButton(onPressed: () => Navigator.pop(d), child: const Text('Отмена')),
+                      FilledButton(
+                        onPressed: () {
+                          final dCount = int.tryParse(devices.text.trim());
+                          final tCount = int.tryParse(traffic.text.trim());
+                          if (dCount == null || tCount == null) return;
+                          Navigator.pop(d, {'devices': dCount, 'traffic_gb': tCount});
+                        },
+                        child: const Text('Сохранить'),
+                      ),
+                    ],
+                  ),
+                );
+                devices.dispose();
+                traffic.dispose();
+                if (limits != null) {
+                  if (limits['devices']! < 0 || limits['devices']! > 100 ||
+                      limits['traffic_gb']! < 0 || limits['traffic_gb']! > 100000) {
+                    if (mounted) toast(context, 'Лимиты вне допустимого диапазона', err: true);
+                  } else {
+                    await _post(id, 'limits', limits);
+                  }
+                }
+              },
+              child: const Text('Изменить лимиты'),
+            ),
           ]),
         ),
       ),
