@@ -1,177 +1,155 @@
 part of 'main.dart';
 
-class AdminSection {
-  const AdminSection(this.title, this.icon, this.keyName);
-  final String title;
-  final IconData icon;
-  final String keyName;
-}
-
 class GlassCard extends StatelessWidget {
-  const GlassCard({
-    required this.child,
-    this.padding = const EdgeInsets.all(16),
-    this.onTap,
-    this.accentBorder = false,
-    super.key,
-  });
+  const GlassCard({required this.child, this.padding = const EdgeInsets.all(16), this.onTap, super.key});
   final Widget child;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsets padding;
   final VoidCallback? onTap;
-  final bool accentBorder;
-
   @override
   Widget build(BuildContext context) {
-    final card = Container(
-      width: double.infinity,
+    final body = Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: _panel.withValues(alpha: .92),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: accentBorder
-              ? _accent.withValues(alpha: .28)
-              : Colors.white.withValues(alpha: .08),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft, end: Alignment.bottomRight,
+          colors: [_panel2.withValues(alpha: .95), _panel.withValues(alpha: .9)],
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: .28),
-            blurRadius: 24,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        border: Border.all(color: Colors.white.withValues(alpha: .08)),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: .25), blurRadius: 18, offset: const Offset(0, 8))],
       ),
       child: child,
     );
-    if (onTap == null) return card;
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: card,
-      ),
-    );
+    if (onTap == null) return body;
+    return Material(color: Colors.transparent, child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(20), child: body));
   }
 }
 
-class EmptyStateView extends StatelessWidget {
-  const EmptyStateView({
-    required this.icon,
-    required this.title,
-    this.subtitle,
-    this.actionLabel,
-    this.onAction,
-    super.key,
-  });
-  final IconData icon;
+class SectionHeader extends StatelessWidget {
+  const SectionHeader(this.title, {this.trailing, super.key});
   final String title;
-  final String? subtitle;
-  final String? actionLabel;
-  final VoidCallback? onAction;
-
+  final Widget? trailing;
   @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 72,
-              height: 72,
-              decoration: BoxDecoration(
-                color: _panel2,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: _accent.withValues(alpha: .16)),
-              ),
-              child: Icon(icon, size: 34, color: _accent.withValues(alpha: .85)),
-            ),
-            const SizedBox(height: 18),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-            if (subtitle != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                subtitle!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: _muted, height: 1.4),
-              ),
-            ],
-            if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 18),
-              FilledButton(onPressed: onAction, child: Text(actionLabel!)),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 10, top: 4),
+    child: Row(children: [
+      Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900, letterSpacing: .2)),
+      const Spacer(),
+      if (trailing != null) trailing!,
+    ]),
+  );
 }
 
 class ErrorBanner extends StatelessWidget {
   const ErrorBanner({required this.message, this.onRetry, super.key});
   final String message;
   final VoidCallback? onRetry;
+  @override
+  Widget build(BuildContext context) => GlassCard(
+    padding: const EdgeInsets.all(14),
+    child: Row(children: [
+      const Icon(Icons.error_outline, color: _danger),
+      const SizedBox(width: 10),
+      Expanded(child: Text(message, style: const TextStyle(color: Color(0xFFFFB4BE), fontSize: 13))),
+      if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Повтор')),
+    ]),
+  );
+}
 
+class EmptyStateView extends StatelessWidget {
+  const EmptyStateView({required this.icon, required this.title, this.subtitle, this.actionLabel, this.onAction, super.key});
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 28),
+    child: Column(children: [
+      Icon(icon, size: 42, color: _muted),
+      const SizedBox(height: 12),
+      Text(title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+      if (subtitle != null) ...[
+        const SizedBox(height: 6),
+        Text(subtitle!, textAlign: TextAlign.center, style: const TextStyle(color: _muted, fontSize: 13)),
+      ],
+      if (onAction != null && actionLabel != null) ...[
+        const SizedBox(height: 14),
+        FilledButton(onPressed: onAction, child: Text(actionLabel!)),
+      ],
+    ]),
+  );
+}
+
+class StatTile extends StatelessWidget {
+  const StatTile({required this.label, required this.value, required this.icon, this.color = _accent, super.key});
+  final String label;
+  final String value;
+  final IconData icon;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => GlassCard(
+    padding: const EdgeInsets.all(14),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(
+          width: 34, height: 34,
+          decoration: BoxDecoration(color: color.withValues(alpha: .14), borderRadius: BorderRadius.circular(11)),
+          child: Icon(icon, color: color, size: 18),
+        ),
+        const Spacer(),
+        Icon(Icons.north_east_rounded, size: 14, color: _muted.withValues(alpha: .7)),
+      ]),
+      const SizedBox(height: 14),
+      FittedBox(
+        fit: BoxFit.scaleDown, alignment: Alignment.centerLeft,
+        child: Text(value, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: -.4)),
+      ),
+      const SizedBox(height: 2),
+      Text(label, style: const TextStyle(color: _muted, fontSize: 11, fontWeight: FontWeight.w600)),
+    ]),
+  );
+}
+
+class StatusChip extends StatelessWidget {
+  const StatusChip(this.text, {this.ok = true, super.key});
+  final String text;
+  final bool ok;
   @override
   Widget build(BuildContext context) {
-    return GlassCard(
-      accentBorder: true,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.error_outline_rounded, color: Color(0xFFFF8292)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(message, style: const TextStyle(color: Color(0xFFFFB4BE), height: 1.35)),
-          ),
-          if (onRetry != null)
-            TextButton(onPressed: onRetry, child: const Text('Повторить')),
-        ],
+    final c = ok ? _ok : _warning;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: c.withValues(alpha: .35)),
       ),
+      child: Text(text, style: TextStyle(color: c, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .8)),
     );
   }
 }
 
-class SectionHeader extends StatelessWidget {
-  const SectionHeader({
-    required this.title,
-    this.subtitle,
-    this.trailing,
-    super.key,
-  });
-  final String title;
-  final String? subtitle;
-  final Widget? trailing;
+void showSnack(BuildContext context, String msg, {bool error = false}) {
+  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    content: Text(msg),
+    backgroundColor: error ? const Color(0xFF4A1A24) : _panel2,
+  ));
+}
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                if (subtitle != null) ...[
-                  const SizedBox(height: 4),
-                  Text(subtitle!, style: const TextStyle(color: _muted, fontSize: 13, height: 1.35)),
-                ],
-              ],
-            ),
-          ),
-          if (trailing != null) trailing!,
-        ],
-      ),
-    );
-  }
+Future<bool> confirmDialog(BuildContext context, {required String title, String? body, String ok = 'OK'}) async {
+  final r = await showDialog<bool>(
+    context: context,
+    builder: (d) => AlertDialog(
+      backgroundColor: _panel,
+      title: Text(title),
+      content: body == null ? null : Text(body),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Отмена')),
+        FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(ok)),
+      ],
+    ),
+  );
+  return r == true;
 }
