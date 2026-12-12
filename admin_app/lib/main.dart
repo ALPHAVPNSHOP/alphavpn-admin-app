@@ -13,6 +13,7 @@ part 'screens_auth_part.dart';
 part 'screens_home_part.dart';
 part 'widgets_part.dart';
 part 'screens_overview_part.dart';
+part 'screens_overview_cards_part.dart';
 part 'screens_status_support_part.dart';
 part 'screens_module_part.dart';
 part 'glow_part.dart';
