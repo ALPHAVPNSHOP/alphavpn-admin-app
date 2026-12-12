@@ -16,10 +16,10 @@ class _MiscPageState extends State<MiscPage> {
 
   String get _path {
     switch (widget.kind) {
-      case 'servers': return '/api/admin/mobile/servers';
-      case 'notifications': return '/api/admin/mobile/notifications';
+      case 'servers': return '/api/admin/mobile/v2/servers';
+      case 'notifications': return '/api/admin/mobile/v2/notifications';
       case 'audit': return '/api/admin/mobile/audit?limit=50';
-      default: return '/api/admin/mobile/settings';
+      default: return '/api/admin/mobile/v2/settings';
     }
   }
 
@@ -35,6 +35,8 @@ class _MiscPageState extends State<MiscPage> {
       final r = await Api(widget.token).get(_path);
       if (!mounted) return;
       if (widget.kind == 'audit') {
+        setState(() { _list = asMaps(r); _data = null; });
+      } else if (widget.kind == 'notifications') {
         setState(() { _list = asMaps(r); _data = null; });
       } else if (r is Map) {
         setState(() { _data = Map<String, dynamic>.from(r); _list = []; });
@@ -78,15 +80,7 @@ class _MiscPageState extends State<MiscPage> {
       toast(context, 'Допустимый диапазон: ${min ?? '—'} … ${max ?? '—'}', err: true);
       return;
     }
-    try {
-      final r = await Api(widget.token).patch('/api/admin/mobile/settings', {key: v});
-      if (mounted && r is Map) {
-        setState(() => _data = Map<String, dynamic>.from(r));
-        toast(context, 'Сохранено');
-      }
-    } catch (e) {
-      if (mounted) toast(context, '$e', err: true);
-    }
+    toast(context, 'Настройки доступны только для просмотра', err: true);
   }
 
   @override
@@ -94,23 +88,33 @@ class _MiscPageState extends State<MiscPage> {
     if (_load) return const Center(child: CircularProgressIndicator(color: kNeon));
     if (_err != null) return Padding(padding: const EdgeInsets.all(16), child: ErrBox(_err!, onRetry: _fetch));
 
-    if (widget.kind == 'audit') {
+    if (widget.kind == 'audit' || widget.kind == 'notifications') {
       return RefreshIndicator(
         onRefresh: _fetch,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
           children: [
-            if (_list.isEmpty) const EmptyBox('Журнал пуст'),
+            if (_list.isEmpty) EmptyBox(widget.kind == 'audit' ? 'Журнал пуст' : 'Новых уведомлений нет'),
             ..._list.map((r) => Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: NeonCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(r['action']?.toString() ?? r['событие']?.toString() ?? 'событие', style: const TextStyle(fontWeight: FontWeight.w800)),
-                  Text('${r['username'] ?? r['actor'] ?? r['admin'] ?? ''} · ${r['ts'] ?? r['created_at'] ?? r['time'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
+                  Text(
+                    widget.kind == 'audit'
+                      ? (r['action']?.toString() ?? 'Событие')
+                      : (r['type'] == 'expiring' ? 'Подписка скоро истекает' : r['type'] == 'expired' ? 'Подписка истекла' : 'Платёж ожидает обработки'),
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    widget.kind == 'audit'
+                      ? '${r['username'] ?? ''} · ${r['ts'] ?? ''}'
+                      : '${r['email'] ?? '—'} · заказ #${r['id'] ?? '—'}',
+                    style: const TextStyle(color: kFog, fontSize: 12),
+                  ),
                   if ((r['detail'] ?? '').toString().isNotEmpty)
                     Text('${r['detail']}', style: const TextStyle(color: kFog, fontSize: 12)),
-                  if ((r['ip'] ?? '').toString().isNotEmpty)
-                    Text('IP: ${r['ip']}', style: const TextStyle(color: kFog, fontSize: 11)),
+                  if (widget.kind == 'notifications')
+                    Text('${r['expires_at'] ?? r['created_at'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
                 ]),
               ),
             )),
@@ -135,7 +139,8 @@ class _MiscPageState extends State<MiscPage> {
             child: NeonCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(e.key, style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text(ruStatus(e.value), style: const TextStyle(color: kFog, fontSize: 13)),
+                Text(e.value is Map ? '${(e.value as Map)['status'] ?? jsonEncode(e.value)}' : ruStatus(e.value),
+                  style: const TextStyle(color: kFog, fontSize: 13)),
               ]),
             ),
           )),
