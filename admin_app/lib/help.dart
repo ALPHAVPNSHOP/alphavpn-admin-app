@@ -17,7 +17,6 @@ class _HelpPageState extends State<HelpPage> {
   String get _path {
     final p = <String, String>{'limit': '50'};
     if (_f != 'all') p['status'] = _f;
-    if (_search.text.trim().isNotEmpty) p['q_'] = _search.text.trim();
     return '/api/admin/mobile/v2/support/tickets?${Uri(queryParameters: p).query}';
   }
 
@@ -37,7 +36,12 @@ class _HelpPageState extends State<HelpPage> {
     setState(() { _load = true; _err = null; });
     try {
       final data = await Api(widget.token).get(_path);
-      if (mounted) setState(() => _rows = asMaps(data));
+      final query = _search.text.trim().toLowerCase();
+      final all = asMaps(data);
+      final filtered = query.isEmpty ? all : all.where((row) =>
+        ['id', 'email', 'subject'].any((key) =>
+          (row[key] ?? '').toString().toLowerCase().contains(query))).toList();
+      if (mounted) setState(() => _rows = filtered);
     } catch (e) {
       if (mounted) setState(() => _err = '$e');
     } finally {
