@@ -1,0 +1,144 @@
+part of 'main.dart';
+
+class MiscPage extends StatefulWidget {
+  const MiscPage({required this.token, required this.kind, super.key});
+  final String token;
+  final String kind;
+  @override
+  State<MiscPage> createState() => _MiscPageState();
+}
+
+class _MiscPageState extends State<MiscPage> {
+  bool _load = true;
+  String? _err;
+  Map<String, dynamic>? _data;
+  List<Map<String, dynamic>> _list = [];
+
+  String get _path {
+    switch (widget.kind) {
+      case 'servers': return '/api/admin/mobile/servers';
+      case 'notifications': return '/api/admin/mobile/notifications';
+      case 'audit': return '/api/admin/mobile/audit?limit=50';
+      default: return '/api/admin/mobile/settings';
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _fetch();
+  }
+
+  Future<void> _fetch() async {
+    setState(() { _load = true; _err = null; });
+    try {
+      final r = await Api(widget.token).get(_path);
+      if (!mounted) return;
+      if (widget.kind == 'audit') {
+        setState(() { _list = asMaps(r); _data = null; });
+      } else if (r is Map) {
+        setState(() { _data = Map<String, dynamic>.from(r); _list = []; });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _err = '$e');
+    } finally {
+      if (mounted) setState(() => _load = false);
+    }
+  }
+
+  Future<void> _save(Map<String, dynamic> item) async {
+    final key = item['key']?.toString();
+    if (key == null) return;
+    final c = TextEditingController(text: '${item['value'] ?? ''}');
+    final v = await showDialog<int>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: kSurface,
+        title: Text('Edit $key'),
+        content: TextField(controller: c, keyboardType: TextInputType.number),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Отмена')),
+          FilledButton(onPressed: () => Navigator.pop(d, int.tryParse(c.text.trim())), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (!mounted || v == null) return;
+    try {
+      final r = await Api(widget.token).patch('/api/admin/mobile/settings', {key: v});
+      if (mounted && r is Map) {
+        setState(() => _data = Map<String, dynamic>.from(r));
+        toast(context, 'Saved');
+      }
+    } catch (e) {
+      if (mounted) toast(context, '$e', err: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_load) return const Center(child: CircularProgressIndicator(color: kNeon));
+    if (_err != null) return Padding(padding: const EdgeInsets.all(16), child: ErrBox(_err!, onRetry: _fetch));
+
+    if (widget.kind == 'audit') {
+      return RefreshIndicator(
+        onRefresh: _fetch,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+          children: [
+            if (_list.isEmpty) const EmptyBox('Журнал пуст'),
+            ..._list.map((r) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: NeonCard(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(r['action']?.toString() ?? r['event']?.toString() ?? 'event', style: const TextStyle(fontWeight: FontWeight.w800)),
+                  Text('${r['actor'] ?? r['admin'] ?? ''} · ${r['created_at'] ?? r['time'] ?? ''}', style: const TextStyle(color: kFog, fontSize: 12)),
+                ]),
+              ),
+            )),
+          ],
+        ),
+      );
+    }
+
+    final data = _data ?? {};
+    final editable = data['editable'] is List
+        ? (data['editable'] as List).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+    final entries = data.entries.where((e) => e.key != 'editable').toList();
+
+    return RefreshIndicator(
+      onRefresh: _fetch,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+        children: [
+          ...entries.map((e) => Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: NeonCard(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(e.key, style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text('${e.value}', style: const TextStyle(color: kFog, fontSize: 13)),
+              ]),
+            ),
+          )),
+          if (widget.kind == 'settings' && editable.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const Text('Editable', style: TextStyle(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            ...editable.map((item) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: NeonCard(
+                child: Row(children: [
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('${item['key']}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    Text('now ${item['value']} · ${item['min']}–${item['max']}', style: const TextStyle(color: kFog, fontSize: 12)),
+                  ])),
+                  IconButton(onPressed: () => _save(item), icon: const Icon(Icons.edit, color: kNeon)),
+                ]),
+              ),
+            )),
+          ],
+        ],
+      ),
+    );
+  }
+}
