@@ -7,7 +7,12 @@ production payment or restore code is changed.
 from __future__ import annotations
 
 from typing import Optional
-from fastapi import APIRouter, Body, Depends, HTTPException, Request
+import hashlib
+import hmac
+import json
+import os
+import time
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 
 from admin import q, ph, now, audit, client_ip
 from mobile_admin import mobile_admin
@@ -466,6 +471,98 @@ async def analytics(days: int = 30, admin=Depends(mobile_admin)):
     }
 
 
+
+
+async def _ensure_monitoring_schema():
+    await q("""CREATE TABLE IF NOT EXISTS mobile_host_monitoring(
+        id INTEGER PRIMARY KEY CHECK(id=1),
+        received_at TEXT NOT NULL,
+        received_at_epoch REAL NOT NULL,
+        payload_json TEXT NOT NULL
+    )""")
+
+
+async def _latest_monitoring():
+    await _ensure_monitoring_schema()
+    row = await q(
+        "SELECT received_at,received_at_epoch,payload_json FROM mobile_host_monitoring WHERE id=1",
+        one=True,
+    )
+    if not row:
+        return {"status": "not_configured", "message": "Данные host-monitor ещё не поступали."}
+    age = max(0, int(time.time() - float(row["received_at_epoch"])))
+    status = "online" if age <= 90 else "stale"
+    try:
+        payload = json.loads(row["payload_json"])
+    except (TypeError, ValueError):
+        return {"status": "error", "message": "Последний снимок мониторинга повреждён.", "received_at": row["received_at"]}
+    return {
+        "status": status,
+        "received_at": row["received_at"],
+        "age_seconds": age,
+        "snapshot": payload.get("snapshot") if isinstance(payload, dict) else None,
+        "backup": payload.get("backup") if isinstance(payload, dict) else None,
+    }
+
+
+@router.post("/monitoring/ingest")
+async def monitoring_ingest(
+    request: Request,
+    timestamp: Optional[str] = Header(None, alias="X-Alpha-Monitoring-Timestamp"),
+    signature: Optional[str] = Header(None, alias="X-Alpha-Monitoring-Signature"),
+):
+    """Authenticated host-agent feed. HMAC-SHA256; no admin bearer token or shell access."""
+    secret = os.getenv("ALPHA_MONITORING_HMAC_SECRET", "")
+    if len(secret) < 32:
+        raise HTTPException(503, "Host monitoring feed is not configured")
+    if not timestamp or not timestamp.isdigit() or not signature:
+        raise HTTPException(401, "Missing monitoring signature")
+    try:
+        sent_at = int(timestamp)
+    except ValueError:
+        raise HTTPException(401, "Invalid monitoring timestamp")
+    if abs(time.time() - sent_at) > 90:
+        raise HTTPException(401, "Monitoring signature expired")
+    raw = await request.body()
+    if len(raw) > 256 * 1024:
+        raise HTTPException(413, "Monitoring payload too large")
+    expected = hmac.new(
+        secret.encode("utf-8"),
+        timestamp.encode("ascii") + b"." + raw,
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(expected, signature.lower()):
+        raise HTTPException(401, "Invalid monitoring signature")
+    try:
+        payload = json.loads(raw)
+    except (UnicodeDecodeError, ValueError):
+        raise HTTPException(400, "Invalid JSON payload")
+    snapshot = payload.get("snapshot") if isinstance(payload, dict) else None
+    if not isinstance(snapshot, dict) or not isinstance(snapshot.get("host"), dict):
+        raise HTTPException(422, "Snapshot host metrics are missing")
+    docker = snapshot.get("docker")
+    if not isinstance(docker, dict) or not isinstance(docker.get("containers", []), list):
+        raise HTTPException(422, "Snapshot Docker metrics are invalid")
+    if len(docker.get("containers", [])) > 100:
+        raise HTTPException(422, "Too many Docker containers")
+    await _ensure_monitoring_schema()
+    await q(
+        """INSERT INTO mobile_host_monitoring(id,received_at,received_at_epoch,payload_json)
+           VALUES(1,?,?,?)
+           ON CONFLICT(id) DO UPDATE SET
+             received_at=excluded.received_at,
+             received_at_epoch=excluded.received_at_epoch,
+             payload_json=excluded.payload_json""",
+        (now(), time.time(), json.dumps(payload, ensure_ascii=False, separators=(",", ":"))),
+    )
+    return {"ok": True, "received_at": now()}
+
+
+@router.get("/monitoring")
+async def monitoring_status(admin=Depends(mobile_admin)):
+    return await _latest_monitoring()
+
+
 @router.get("/diagnostics")
 async def diagnostics(admin=Depends(mobile_admin)):
     """Safe read-only checks; host metrics and backup integrity require a host agent."""
@@ -490,10 +587,26 @@ async def diagnostics(admin=Depends(mobile_admin)):
         }
     except Exception as exc:
         checks["core_tables"] = {"status": "error", "detail": str(exc)[:160]}
+    monitor = await _latest_monitoring()
+    snapshot = monitor.get("snapshot") if isinstance(monitor.get("snapshot"), dict) else {}
+    backup = monitor.get("backup") if isinstance(monitor.get("backup"), dict) else None
     return {
         "checks": checks,
-        "host_metrics": {"status": "not_available", "message": "Требуется отдельный host-monitor agent."},
-        "backup_integrity": {"status": "not_checked", "message": "Проверка резервных копий выполняется отдельным host-side verifier."},
+        "host_metrics": {
+            "status": monitor.get("status", "not_available"),
+            "message": (
+                f"Последнее обновление: {monitor.get('age_seconds')} сек. назад"
+                if monitor.get("status") in {"online", "stale"}
+                else monitor.get("message", "Данные host-monitor недоступны.")
+            ),
+            "snapshot": snapshot,
+        },
+        "backup_integrity": {
+            "status": "reported" if backup is not None else "not_checked",
+            "message": "Статус передан host-side verifier." if backup is not None
+                       else "Данные проверки резервных копий не переданы.",
+            "data": backup,
+        },
         "checked_at": now(),
     }
 
