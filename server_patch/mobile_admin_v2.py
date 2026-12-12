@@ -123,6 +123,14 @@ async def support_ticket_close(tid: str, request: Request, admin=Depends(mobile_
     return {"ok": True}
 
 
+@router.post("/support/tickets/{tid}/reopen")
+async def support_ticket_reopen(tid: str, request: Request, admin=Depends(mobile_admin)):
+    await _ticket(tid)
+    await q("UPDATE support_tickets SET status='open',updated_at=? WHERE id=?", (now(), tid))
+    await _audit(admin, "mobile_support_reopen", tid, request)
+    return {"ok": True}
+
+
 @router.get("/users")
 async def users(
     q_: Optional[str] = None,
