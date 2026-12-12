@@ -59,7 +59,7 @@ class _UsersPageState extends State<UsersPage> {
     if (confirm && !await ask(context, 'Подтвердить $action?')) return;
     try {
       await Api(widget.token).post('/api/admin/mobile/users/$id/$action');
-      if (mounted) toast(context, 'OK: $action');
+      if (mounted) toast(context, 'Выполнено: ${ruAction(action)}');
       await _fetch();
     } catch (e) {
       if (mounted) toast(context, '$e', err: true);
@@ -76,14 +76,14 @@ class _UsersPageState extends State<UsersPage> {
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text(r['email']?.toString() ?? 'User $id', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-            Text('status: ${r['status'] ?? '—'}', style: const TextStyle(color: kFog)),
+            Text(r['email']?.toString() ?? 'Пользователь $id', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            Text('Статус: ${ruStatus(r['status'])}', style: const TextStyle(color: kFog)),
             const SizedBox(height: 14),
-            FilledButton(onPressed: () { Navigator.pop(c); _act(id, 'verify'); }, child: const Text('Verify')),
+            FilledButton(onPressed: () { Navigator.pop(c); _act(id, 'verify'); }, child: const Text('Подтвердить email')),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () { Navigator.pop(c); _act(id, 'block', confirm: true); }, child: const Text('Block')),
+            OutlinedButton(onPressed: () { Navigator.pop(c); _act(id, 'block', confirm: true); }, child: const Text('Заблокировать')),
             const SizedBox(height: 8),
-            OutlinedButton(onPressed: () { Navigator.pop(c); _act(id, 'unblock'); }, child: const Text('Unblock')),
+            OutlinedButton(onPressed: () { Navigator.pop(c); _act(id, 'unblock'); }, child: const Text('Разблокировать')),
           ]),
         ),
       ),
@@ -100,7 +100,7 @@ class _UsersPageState extends State<UsersPage> {
           TextField(
             controller: _c,
             decoration: InputDecoration(
-              hintText: 'Search users',
+              hintText: 'Поиск клиентов',
               suffixIcon: IconButton(onPressed: () { _off = 0; _fetch(); }, icon: const Icon(Icons.search)),
             ),
             onSubmitted: (_) { _off = 0; _fetch(); },
@@ -126,9 +126,9 @@ class _UsersPageState extends State<UsersPage> {
           )),
           if (_rows.isNotEmpty)
             Row(children: [
-              TextButton(onPressed: _off <= 0 || _load ? null : () { setState(() => _off = (_off - _lim).clamp(0, 1 << 30)); _fetch(); }, child: const Text('Prev')),
-              TextButton(onPressed: _load || _off + _rows.length >= _total ? null : () { setState(() => _off += _lim); _fetch(); }, child: const Text('Next')),
-              Text('$_total total', style: const TextStyle(color: kFog, fontSize: 12)),
+              TextButton(onPressed: _off <= 0 || _load ? null : () { setState(() => _off = (_off - _lim).clamp(0, 1 << 30)); _fetch(); }, child: const Text('Назад')),
+              TextButton(onPressed: _load || _off + _rows.length >= _total ? null : () { setState(() => _off += _lim); _fetch(); }, child: const Text('Далее')),
+              Text('Всего: $_total', style: const TextStyle(color: kFog, fontSize: 12)),
             ]),
         ],
       ),
