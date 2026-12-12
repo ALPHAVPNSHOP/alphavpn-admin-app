@@ -93,3 +93,58 @@ The v2 extension also provides read-only reporting:
 - GET /api/admin/mobile/v2/reconciliation — paid orders that have no linked Remnawave username; read-only anomaly detection.
 
 Host CPU/RAM/disk, Docker state, and backup integrity are intentionally not guessed from inside the API container. They require a separate host-side monitoring agent and authenticated data feed. These endpoints never run shell commands or modify payment/order records.
+
+
+## Host monitoring bridge (test deployment only)
+
+The Android server screen can now display real host metrics, Docker container
+health, and the optional backup-verifier report. The feed is separate from the
+admin Bearer token and uses HMAC-SHA256 with a timestamp. The ingest route only
+stores the latest bounded JSON snapshot; it does not execute commands, inspect
+payment records, or change backups.
+
+### Data source
+
+The bridge reads the existing Alpha Agent collector output. It supports both
+known locations:
+- /opt/alpha-agent/monitoring/data/snapshot.json
+- /opt/alpha-agent/monitoring/snapshot.json
+
+The optional backup report is read from:
+- /opt/alpha-agent/monitoring/data/backup-status.json
+- /opt/alpha-agent/monitoring/backup-status.json
+
+Override paths with ALPHA_MONITORING_SNAPSHOT and ALPHA_BACKUP_STATUS_PATH.
+The bridge forwards the existing snapshot fields without inventing host values.
+
+### Safe test installation
+
+1. Deploy this API v2 module to the isolated test backend only, following the
+   test-copy sequence above. Do not copy it into /opt/alphavpn.
+2. Confirm that GET /api/admin/mobile/v2/monitoring is available to an
+   authenticated admin and returns status=not_configured before the bridge starts.
+3. Copy host_monitor_push.py to
+   /opt/alpha-agent/monitoring/host_monitor_push.py.
+4. Create /etc/alpha-monitoring-bridge.env with mode 600 and root ownership.
+   Generate a separate secret with `openssl rand -hex 32`. Set
+   ALPHA_MONITORING_HMAC_SECRET to that value and set ALPHA_MONITORING_URL to
+   the explicit HTTPS URL of the isolated test backend's
+   /api/admin/mobile/v2/monitoring/ingest endpoint. The script refuses to run
+   without an explicit HTTPS URL; it does not default to the production site.
+5. Copy alpha-monitoring-bridge.service and
+   alpha-monitoring-bridge.timer into /etc/systemd/system/, then run
+   systemctl daemon-reload. Start the service once and inspect
+   journalctl -u alpha-monitoring-bridge.service. Enable the timer only after
+   the one-shot test succeeds.
+
+The API requires ALPHA_MONITORING_HMAC_SECRET in the backend environment. Use
+the exact same random secret as the host bridge, and keep it out of Git, logs,
+the Android app, and chat. Restart only the isolated test backend after adding
+the variable. The timestamp window is 90 seconds; snapshots older than 90
+seconds are shown as stale. The feed accepts up to 256 KiB and at most 100
+Docker containers.
+
+Do not enable the timer against the production endpoint until the isolated
+test has passed and a separate production deployment has been explicitly
+approved. This repository change alone does not install or activate anything
+on the VPS.
