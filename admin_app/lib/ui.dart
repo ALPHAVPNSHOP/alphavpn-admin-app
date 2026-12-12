@@ -71,9 +71,38 @@ class ErrBox extends StatelessWidget {
           const Icon(Icons.error_outline, color: kHot),
           const SizedBox(width: 10),
           Expanded(child: Text(msg, style: const TextStyle(color: Color(0xFFFFB0C0), fontSize: 13))),
-          if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Retry')),
+          if (onRetry != null) TextButton(onPressed: onRetry, child: const Text('Повторить')),
         ]),
       );
+}
+
+String ruStatus(dynamic value) {
+  final s = value?.toString() ?? '—';
+  const labels = {
+    'active': 'Активна', 'ACTIVE': 'Активна',
+    'expired': 'Истекла', 'EXPIRED': 'Истекла',
+    'blocked': 'Заблокирован', 'BLOCKED': 'Заблокирован',
+    'pending': 'Ожидает', 'PENDING': 'Ожидает',
+    'paid': 'Оплачен', 'PAID': 'Оплачен',
+    'success': 'Успешно', 'SUCCESS': 'Успешно',
+    'failed': 'Ошибка', 'FAILED': 'Ошибка',
+    'cancelled': 'Отменён', 'CANCELLED': 'Отменён',
+    'open': 'Открыто', 'answered': 'Отвечено', 'closed': 'Закрыто',
+    'verified': 'Подтверждён', 'unverified': 'Не подтверждён',
+  };
+  return labels[s] ?? s;
+}
+
+String ruAction(String action) {
+  const labels = {
+    'verify': 'email подтверждён',
+    'block': 'пользователь заблокирован',
+    'unblock': 'пользователь разблокирован',
+    'extend': 'подписка продлена',
+    'reset-traffic': 'трафик сброшен',
+    'revoke': 'доступ отозван',
+  };
+  return labels[action] ?? action;
 }
 
 void toast(BuildContext c, String m, {bool err = false}) {
