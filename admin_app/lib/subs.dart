@@ -58,7 +58,7 @@ class _SubsPageState extends State<SubsPage> {
   Future<void> _post(String id, String act, [Map<String, dynamic>? body]) async {
     try {
       await Api(widget.token).post('/api/admin/mobile/subscriptions/$id/$act', body);
-      if (mounted) toast(context, 'OK: $act');
+      if (mounted) toast(context, 'Выполнено: ${ruAction(act)}');
       await _fetch();
     } catch (e) {
       if (mounted) toast(context, '$e', err: true);
@@ -75,7 +75,7 @@ class _SubsPageState extends State<SubsPage> {
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            Text('Sub #$id', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            Text('Подписка №$id', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
             Text('${r['status'] ?? ''} · ${r['email'] ?? ''}', style: const TextStyle(color: kFog)),
             const SizedBox(height: 14),
             FilledButton(
@@ -87,7 +87,7 @@ class _SubsPageState extends State<SubsPage> {
                     final x = TextEditingController(text: '30');
                     return AlertDialog(
                       backgroundColor: kSurface,
-                      title: const Text('Days'),
+                      title: const Text('Количество дней'),
                       content: TextField(controller: x, keyboardType: TextInputType.number),
                       actions: [
                         TextButton(onPressed: () => Navigator.pop(d), child: const Text('Отмена')),
@@ -98,23 +98,23 @@ class _SubsPageState extends State<SubsPage> {
                 );
                 if (days != null && days > 0) await _post(id, 'extend', {'days': days});
               },
-              child: const Text('Extend'),
+              child: const Text('Продлить'),
             ),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: () async {
                 Navigator.pop(c);
-                if (await ask(context, 'Reset traffic?')) await _post(id, 'reset-traffic');
+                if (await ask(context, 'Сбросить использованный трафик?')) await _post(id, 'reset-traffic');
               },
-              child: const Text('Reset traffic'),
+              child: const Text('Сбросить трафик'),
             ),
             const SizedBox(height: 8),
             OutlinedButton(
               onPressed: () async {
                 Navigator.pop(c);
-                if (await ask(context, 'Revoke subscription?')) await _post(id, 'revoke');
+                if (await ask(context, 'Отозвать подписку? Доступ будет прекращён.')) await _post(id, 'revoke');
               },
-              child: const Text('Revoke', style: TextStyle(color: kHot)),
+              child: const Text('Отозвать доступ', style: TextStyle(color: kHot)),
             ),
           ]),
         ),
@@ -131,7 +131,7 @@ class _SubsPageState extends State<SubsPage> {
         children: [
           TextField(
             controller: _c,
-            decoration: InputDecoration(hintText: 'Search subs', suffixIcon: IconButton(onPressed: () { _off = 0; _fetch(); }, icon: const Icon(Icons.search))),
+            decoration: InputDecoration(hintText: 'Поиск подписок', suffixIcon: IconButton(onPressed: () { _off = 0; _fetch(); }, icon: const Icon(Icons.search))),
             onSubmitted: (_) { _off = 0; _fetch(); },
           ),
           if (_load) const Padding(padding: EdgeInsets.only(top: 10), child: LinearProgressIndicator(color: kNeon)),
@@ -155,8 +155,8 @@ class _SubsPageState extends State<SubsPage> {
           )),
           if (_rows.isNotEmpty)
             Row(children: [
-              TextButton(onPressed: _off <= 0 || _load ? null : () { setState(() => _off = (_off - _lim).clamp(0, 1 << 30)); _fetch(); }, child: const Text('Prev')),
-              TextButton(onPressed: _load || _off + _rows.length >= _total ? null : () { setState(() => _off += _lim); _fetch(); }, child: const Text('Next')),
+              TextButton(onPressed: _off <= 0 || _load ? null : () { setState(() => _off = (_off - _lim).clamp(0, 1 << 30)); _fetch(); }, child: const Text('Назад')),
+              TextButton(onPressed: _load || _off + _rows.length >= _total ? null : () { setState(() => _off += _lim); _fetch(); }, child: const Text('Далее')),
             ]),
         ],
       ),
