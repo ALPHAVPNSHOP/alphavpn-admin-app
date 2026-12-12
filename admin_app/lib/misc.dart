@@ -55,14 +55,29 @@ class _MiscPageState extends State<MiscPage> {
       builder: (d) => AlertDialog(
         backgroundColor: kSurface,
         title: Text('Edit $key'),
-        content: TextField(controller: c, keyboardType: TextInputType.number),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(signed: true),
+          decoration: InputDecoration(
+            labelText: 'Value',
+            helperText: 'Allowed: ${item['min'] ?? '—'} … ${item['max'] ?? '—'}',
+          ),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d), child: const Text('Отмена')),
           FilledButton(onPressed: () => Navigator.pop(d, int.tryParse(c.text.trim())), child: const Text('Save')),
         ],
       ),
     );
+    c.dispose();
     if (!mounted || v == null) return;
+    final min = item['min'] is num ? (item['min'] as num).toInt() : null;
+    final max = item['max'] is num ? (item['max'] as num).toInt() : null;
+    if ((min != null && v < min) || (max != null && v > max)) {
+      toast(context, 'Допустимый диапазон: ${min ?? '—'} … ${max ?? '—'}', err: true);
+      return;
+    }
     try {
       final r = await Api(widget.token).patch('/api/admin/mobile/settings', {key: v});
       if (mounted && r is Map) {
