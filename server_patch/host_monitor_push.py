@@ -66,6 +66,8 @@ def main() -> int:
     backup_path = Path(backup_configured) if backup_configured else next(
         (p for p in BACKUP_CANDIDATES if p.is_file()), None
     )
+    if backup_configured and (backup_path is None or not backup_path.is_file()):
+        raise FileNotFoundError(f"ALPHA_BACKUP_STATUS_PATH does not exist: {backup_path}")
     if backup_path is not None and backup_path.is_file():
         backup = read_json(backup_path, MAX_BACKUP_BYTES)
 
