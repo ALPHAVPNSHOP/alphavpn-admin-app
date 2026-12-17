@@ -101,6 +101,10 @@ class _MoneyPageState extends State<MoneyPage> {
                     child: const Text('Данные Platega'),
                   ),
                   OutlinedButton(
+                    onPressed: () => _changeStatus(id, c, order['status']),
+                    child: const Text('Изменить статус'),
+                  ),
+                  OutlinedButton(
                     onPressed: () => _refund(id, c),
                     child: const Text('Вернуть деньги'),
                   ),
@@ -145,6 +149,46 @@ class _MoneyPageState extends State<MoneyPage> {
           ],
         ),
       );
+    } catch (e) {
+      if (mounted) toast(context, '$e', err: true);
+    }
+  }
+
+  Future<void> _changeStatus(String id, BuildContext sheetContext, dynamic current) async {
+    const statuses = {
+      'pending': 'Ожидает оплаты',
+      'paid': 'Оплачен',
+      'failed': 'Ошибка',
+      'expired': 'Истёк',
+      'refunded': 'Возврат',
+    };
+    final picked = await showDialog<String>(
+      context: context,
+      builder: (d) => SimpleDialog(
+        backgroundColor: kSurface,
+        title: Text('Статус заказа $id'),
+        children: [
+          for (final entry in statuses.entries)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(d, entry.key),
+              child: Row(children: [
+                Icon(entry.key == '$current' ? Icons.radio_button_checked : Icons.radio_button_off,
+                    size: 16, color: entry.key == '$current' ? kNeon : kFog),
+                const SizedBox(width: 10),
+                Text('${entry.value} (${entry.key})'),
+              ]),
+            ),
+        ],
+      ),
+    );
+    if (picked == null || picked == '$current') return;
+    try {
+      await Api(widget.token).patch('/api/admin/mobile/v3/orders/$id', {'status': picked});
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
+      if (mounted) {
+        toast(context, 'Статус изменён на ${statuses[picked]}');
+        _fetch();
+      }
     } catch (e) {
       if (mounted) toast(context, '$e', err: true);
     }

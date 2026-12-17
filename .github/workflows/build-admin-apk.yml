@@ -39,16 +39,27 @@ jobs:
           mkdir -p "$HOME/.android"
           cp ../ci/debug.keystore "$HOME/.android/debug.keystore"
           chmod 600 "$HOME/.android/debug.keystore"
+      - name: Allow installing updates from the app
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("android/app/src/main/AndroidManifest.xml")
+          s = p.read_text()
+          if "REQUEST_INSTALL_PACKAGES" not in s:
+              s = s.replace("<application", '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application', 1)
+              p.write_text(s)
+          print("REQUEST_INSTALL_PACKAGES" in p.read_text())
+          PY
       - name: Resolve packages
         run: flutter pub get
       - name: Analyze
         run: flutter analyze
       - name: Test
         run: flutter test
-      - name: Build debug APK
-        run: flutter build apk --debug --target-platform android-arm64 --dart-define=ALPHA_ADMIN_API_BASE_URL=https://alphavpnshop.ru
+      - name: Build release APK
+        run: flutter build apk --release --target-platform android-arm64 --dart-define=ALPHA_ADMIN_API_BASE_URL=https://alphavpnshop.ru
       - uses: actions/upload-artifact@v4
         with:
-          name: AlphaVPN-Admin-debug-apk
-          path: admin_app/build/app/outputs/flutter-apk/app-debug.apk
+          name: AlphaVPN-Admin-release-apk
+          path: admin_app/build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
