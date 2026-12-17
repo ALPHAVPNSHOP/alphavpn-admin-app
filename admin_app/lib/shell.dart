@@ -22,20 +22,20 @@ class _CommandShellState extends State<CommandShell> {
   String? _uq, _sq, _oq;
   late final List<Widget?> _pageCache = List<Widget?>.filled(16, null);
 
-  static const _titles = ['Обзор', 'Клиенты', 'Подписки', 'Заказы', 'Поддержка', 'Серверы', 'Уведомления', 'Аудит', 'Настройки', 'Аналитика', 'Мои инструменты', 'Тарифы', 'Триалы', 'Безопасность', 'Экосистема', 'Агент'];
+  static const _titles = ['Обзор', 'Клиенты', 'Подписки', 'Заказы', 'Поддержка', 'Серверы', 'Уведомления', 'Аудит', 'Настройки', 'Аналитика', 'Мои инструменты', 'Тарифы', 'Триалы', 'Безопасность', 'Экосистема', 'Агент', 'Узлы', 'Антифрод'];
   static const _icons = [
     Icons.dashboard_outlined, Icons.people_outline, Icons.key_outlined,
     Icons.payments_outlined, Icons.support_agent_outlined, Icons.dns_outlined,
     Icons.notifications_outlined, Icons.history, Icons.tune, Icons.analytics_outlined, Icons.build_circle_outlined,
     Icons.sell_outlined, Icons.timer_outlined, Icons.shield_outlined, Icons.hub_outlined,
-    Icons.smart_toy_outlined,
+    Icons.smart_toy_outlined, Icons.dns_outlined, Icons.policy_outlined,
   ];
 
   static const _sections = <String, List<int>>{
     'Продажи': [11, 12],
     'Клиенты и поддержка': [4, 6],
-    'Инфраструктура': [5, 14],
-    'Защита': [13, 7],
+    'Инфраструктура': [5, 14, 16],
+    'Защита': [13, 7, 17],
     'Прочее': [8, 9, 10, 15],
   };
 
@@ -56,6 +56,9 @@ class _CommandShellState extends State<CommandShell> {
       case 12: return TrialsPage(token: widget.token);
       case 13: return SecurityPage(token: widget.token);
       case 14: return EcosystemPage(token: widget.token);
+      case 15: return AgentPage(token: widget.token);
+      case 16: return NodesPage(token: widget.token);
+      case 17: return AntifraudPage(token: widget.token);
       default: return AgentPage(token: widget.token);
     }
   }

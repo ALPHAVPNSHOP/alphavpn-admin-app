@@ -21,6 +21,7 @@ part 'shell.dart';
 part 'dash.dart';
 part 'analytics.dart';
 part 'users.dart';
+part 'ops.dart';
 part 'subs.dart';
 part 'money.dart';
 part 'help.dart';

@@ -161,6 +161,21 @@ class _UsersPageState extends State<UsersPage> {
                   child: const Text('Удалить клиента', style: TextStyle(color: kHot)),
                 ),
                 const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetContext);
+                    Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => ClientCardPage(
+                        token: widget.token,
+                        uid: id,
+                        fallbackEmail: user['email']?.toString(),
+                      ),
+                    ));
+                  },
+                  icon: const Icon(Icons.badge_outlined, size: 18),
+                  label: const Text('Карточка клиента 360'),
+                ),
+                const SizedBox(height: 12),
                 const Text('История заказов', style: TextStyle(fontWeight: FontWeight.w900)),
                 const SizedBox(height: 6),
                 if (orders.isEmpty) const EmptyBox('Заказов нет'),
