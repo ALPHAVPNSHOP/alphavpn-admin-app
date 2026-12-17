@@ -2,7 +2,7 @@ name: Build AlphaVPN Admin APK
 
 on:
   push:
-    branches: [admin/android-app, admin/android-redesign-v2, admin/android-ultra-v3, admin/ultra-v4-redesign-20261212, admin/ultra-v5-command-center-20261212, fix/production-api-compat-20261213]
+    branches: [main, admin/android-app, admin/android-redesign-v2, admin/android-ultra-v3, admin/ultra-v4-redesign-20261212, admin/ultra-v5-command-center-20261212, fix/production-api-compat-20261213]
     paths:
       - 'admin_app/**'
       - 'server_patch/**'

@@ -3,6 +3,7 @@ name: AlphaVPN Admin Ultra v5 CI
 on:
   push:
     branches:
+      - main
       - admin/ultra-v4-redesign-20261212
       - admin/ultra-v5-command-center-20261212
     paths:
