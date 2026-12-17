@@ -31,6 +31,14 @@ class _CommandShellState extends State<CommandShell> {
     Icons.smart_toy_outlined,
   ];
 
+  static const _sections = <String, List<int>>{
+    'Продажи': [11, 12],
+    'Клиенты и поддержка': [4, 6],
+    'Инфраструктура': [5, 14],
+    'Защита': [13, 7],
+    'Прочее': [8, 9, 10, 15],
+  };
+
   Widget _createPage(int index) {
     switch (index) {
       case 0: return DashPage(token: widget.token, go: _go);
@@ -128,17 +136,34 @@ class _CommandShellState extends State<CommandShell> {
           if (v == 4) {
             final i = await showModalBottomSheet<int>(
               context: context,
+              isScrollControlled: true,
               backgroundColor: kSurface,
               builder: (c) => SafeArea(
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  for (final index in [4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15])
-                    ListTile(
-                      leading: Icon(_icons[index], color: _tab == index ? kNeon : kFog),
-                      title: Text(_titles[index]),
-                      trailing: _tab == index ? const Icon(Icons.check, color: kNeon) : null,
-                      onTap: () => Navigator.pop(c, index),
-                    ),
-                ]),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(c).height * 0.8),
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final section in _sections.entries) ...[
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+                          child: Text(section.key.toUpperCase(),
+                              style: const TextStyle(
+                                  fontSize: 10, letterSpacing: 1.6, color: kFog, fontWeight: FontWeight.w900)),
+                        ),
+                        for (final index in section.value)
+                          ListTile(
+                            dense: true,
+                            leading: Icon(_icons[index], color: _tab == index ? kNeon : kFog),
+                            title: Text(_titles[index]),
+                            trailing: _tab == index ? const Icon(Icons.check, color: kNeon, size: 18) : null,
+                            onTap: () => Navigator.pop(c, index),
+                          ),
+                      ],
+                      const SizedBox(height: 12),
+                    ],
+                  ),
+                ),
               ),
             );
             if (i != null && mounted) _go(i);
