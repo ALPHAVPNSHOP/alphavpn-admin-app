@@ -16,6 +16,15 @@ class Api {
         body: jsonEncode(body ?? {}),
       ));
   Future<dynamic> delete(String path) => _req(() => http.delete(u(path), headers: _h));
+
+  /// Raw body for endpoints that answer with CSV instead of JSON.
+  Future<String> getText(String path) async {
+    final r = await http.get(u(path), headers: _h).timeout(const Duration(seconds: 30));
+    if (r.statusCode < 200 || r.statusCode >= 300) {
+      throw ApiErr('HTTP ${r.statusCode}', r.statusCode);
+    }
+    return r.body;
+  }
   Future<dynamic> patch(String path, Map<String, dynamic> body) => _req(() => http.patch(
         u(path),
         headers: {..._h, 'Content-Type': 'application/json'},

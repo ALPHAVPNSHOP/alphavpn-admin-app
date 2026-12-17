@@ -186,8 +186,7 @@ class _MoneyPageState extends State<MoneyPage> {
       final query = <String, String>{};
       if (_c.text.trim().isNotEmpty) query['q_'] = _c.text.trim();
       final path = '/api/admin/mobile/v3/orders/export';
-      final csv = await api.get(query.isEmpty ? path : '$path?${Uri(queryParameters: query).query}');
-      final text = csv is String ? csv : jsonEncode(csv);
+      final text = await api.getText(query.isEmpty ? path : '$path?${Uri(queryParameters: query).query}');
       await Clipboard.setData(ClipboardData(text: text));
       if (mounted) toast(context, 'CSV скопирован в буфер обмена');
     } catch (e) {
