@@ -13,12 +13,14 @@ class AppUpdater {
       final info = await PackageInfo.fromPlatform();
       final current = int.tryParse(info.buildNumber) ?? 0;
       final response = await http.get(Uri.parse(feedUrl)).timeout(const Duration(seconds: 15));
+      if (!context.mounted) return;
       if (response.statusCode != 200) {
         if (!silent) toast(context, 'Сервер обновлений недоступен (${response.statusCode})', err: true);
         return;
       }
       final feed = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       final latest = (feed['versionCode'] as num?)?.toInt() ?? 0;
+      if (!context.mounted) return;
       if (latest <= current) {
         if (!silent) toast(context, 'Установлена последняя версия ${info.version}');
         return;
