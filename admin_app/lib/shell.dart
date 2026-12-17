@@ -10,6 +10,15 @@ class CommandShell extends StatefulWidget {
 
 class _CommandShellState extends State<CommandShell> {
   int _tab = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppUpdater.check(context, silent: true);
+    });
+  }
+
   String? _uq, _sq, _oq;
   late final List<Widget?> _pageCache = List<Widget?>.filled(16, null);
 
