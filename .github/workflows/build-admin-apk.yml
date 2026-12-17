@@ -39,17 +39,25 @@ jobs:
           mkdir -p "$HOME/.android"
           cp ../ci/debug.keystore "$HOME/.android/debug.keystore"
           chmod 600 "$HOME/.android/debug.keystore"
-      - name: Allow installing updates from the app
+      - name: Grant network and install permissions
         run: |
           python3 - <<'PY'
           from pathlib import Path
           p = Path("android/app/src/main/AndroidManifest.xml")
           s = p.read_text()
-          if "REQUEST_INSTALL_PACKAGES" not in s:
-              s = s.replace("<application", '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application', 1)
+          perms = [
+              'android.permission.INTERNET',
+              'android.permission.ACCESS_NETWORK_STATE',
+              'android.permission.REQUEST_INSTALL_PACKAGES',
+          ]
+          missing = [x for x in perms if x not in s]
+          if missing:
+              block = "".join('    <uses-permission android:name="%s"/>\n' % x for x in missing)
+              s = s.replace("    <application", block + "    <application", 1)
               p.write_text(s)
-          print("REQUEST_INSTALL_PACKAGES" in p.read_text())
+          print("added:", missing)
           PY
+
       - name: Resolve packages
         run: flutter pub get
       - name: Analyze
@@ -58,6 +66,16 @@ jobs:
         run: flutter test
       - name: Build release APK
         run: flutter build apk --release --target-platform android-arm64 --dart-define=ALPHA_ADMIN_API_BASE_URL=https://alphavpnshop.ru
+      - name: Verify APK permissions
+        run: |
+          APK=$(ls build/app/outputs/flutter-apk/app-release.apk)
+          AAPT=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}" -name aapt -type f 2>/dev/null | sort | tail -1)
+          if [ -n "$AAPT" ]; then "$AAPT" dump permissions "$APK" | tee /tmp/perms.txt; fi
+          if [ -s /tmp/perms.txt ]; then
+            grep -q "android.permission.INTERNET" /tmp/perms.txt
+            grep -q "android.permission.REQUEST_INSTALL_PACKAGES" /tmp/perms.txt
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: AlphaVPN-Admin-release-apk
