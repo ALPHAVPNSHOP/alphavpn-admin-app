@@ -151,8 +151,9 @@ class _MoneyPageState extends State<MoneyPage> {
   }
 
   Future<void> _refund(String id, BuildContext sheetContext) async {
-    if (!await ask(context, 'Оформить возврат по заказу $id?',
-        body: 'Платёж будет возвращён, доступ отозван согласно правилам возврата.')) return;
+    final ok = await ask(context, 'Оформить возврат по заказу $id?',
+        body: 'Платёж будет возвращён, доступ отозван согласно правилам возврата.');
+    if (!ok) return;
     try {
       await Api(widget.token).post('/api/admin/mobile/v3/orders/$id/refund');
       if (sheetContext.mounted) Navigator.pop(sheetContext);

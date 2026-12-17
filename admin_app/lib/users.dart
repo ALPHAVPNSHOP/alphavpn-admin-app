@@ -144,8 +144,9 @@ class _UsersPageState extends State<UsersPage> {
                 ),
                 TextButton(
                   onPressed: () async {
-                    if (!await ask(context, 'Удалить клиента $id?',
-                        body: 'Заказы и подписка останутся в архиве, вход будет закрыт.')) return;
+                    final ok = await ask(context, 'Удалить клиента $id?',
+                        body: 'Заказы и подписка останутся в архиве, вход будет закрыт.');
+                    if (!ok) return;
                     try {
                       await Api(widget.token).delete('/api/admin/mobile/v3/users/$id');
                       if (sheetContext.mounted) Navigator.pop(sheetContext);
