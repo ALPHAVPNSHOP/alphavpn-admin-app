@@ -20,7 +20,7 @@ class _CommandShellState extends State<CommandShell> {
   }
 
   String? _uq, _sq, _oq;
-  late final List<Widget?> _pageCache = List<Widget?>.filled(16, null);
+  late final List<Widget?> _pageCache = List<Widget?>.filled(_titles.length, null);
 
   static const _titles = ['Обзор', 'Клиенты', 'Подписки', 'Заказы', 'Поддержка', 'Серверы', 'Уведомления', 'Аудит', 'Настройки', 'Аналитика', 'Мои инструменты', 'Тарифы', 'Триалы', 'Безопасность', 'Экосистема', 'Агент', 'Узлы', 'Антифрод'];
   static const _icons = [
@@ -112,6 +112,7 @@ class _CommandShellState extends State<CommandShell> {
             ? Row(children: [
                 NavigationRail(
                   backgroundColor: kSurface,
+                  scrollable: true,
                   selectedIndex: _tab,
                   labelType: NavigationRailLabelType.all,
                   onDestinationSelected: _go,
