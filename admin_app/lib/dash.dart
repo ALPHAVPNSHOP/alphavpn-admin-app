@@ -59,7 +59,21 @@ class _DashPageState extends State<DashPage> {
               const SizedBox(height: 8),
               Pill(_err == null && _d != null ? 'В СЕТИ' : 'НЕТ СВЯЗИ', color: _err == null && _d != null ? kNeon : kHot),
               if (_load) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(color: kNeon)),
-              if (_err != null) ...[const SizedBox(height: 10), ErrBox(_err!, onRetry: _fetch)],
+              if (_err != null) ...[
+                const SizedBox(height: 10),
+                ErrBox(_err!, onRetry: _fetch),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const NetDiagPage()),
+                    ),
+                    icon: const Icon(Icons.troubleshoot, size: 18),
+                    label: const Text('Диагностика сети'),
+                  ),
+                ),
+              ],
             ]),
           ),
           const SizedBox(height: 12),

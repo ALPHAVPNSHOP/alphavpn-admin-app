@@ -12,7 +12,7 @@ class AppUpdater {
     try {
       final info = await PackageInfo.fromPlatform();
       final current = int.tryParse(info.buildNumber) ?? 0;
-      final response = await http.get(Uri.parse(feedUrl)).timeout(const Duration(seconds: 15));
+      final response = await Api.fetch(Uri.parse(feedUrl)).timeout(const Duration(seconds: 20));
       if (!context.mounted) return;
       if (response.statusCode != 200) {
         if (!silent) toast(context, 'Сервер обновлений недоступен (${response.statusCode})', err: true);

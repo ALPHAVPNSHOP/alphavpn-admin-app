@@ -16,6 +16,7 @@ class _Doh {
       return _ip;
     }
     for (final url in [
+      'https://common.dot.dns.yandex.net/dns-query?name=$host&type=A',
       'https://1.1.1.1/dns-query?name=$host&type=A',
       'https://8.8.8.8/resolve?name=$host&type=A',
     ]) {
@@ -39,11 +40,40 @@ class _Doh {
     return null;
   }
 
-  static Future<http.Response> send(Uri uri, Future<http.Response> Function(http.Client) run) async {
+  /// True when the phone's own resolver answers. The operator normally allows
+  /// its own DNS, so this is the path that works for most users; DoH is only a
+  /// fallback for networks that filter the domain.
+  static Future<bool> systemResolves(String host) async {
+    try {
+      final found = await InternetAddress.lookup(host).timeout(const Duration(seconds: 5));
+      return found.isNotEmpty;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<http.Response> send(
+    Uri uri,
+    Future<http.Response> Function(http.Client) run, {
+    bool retryable = false,
+    bool skipSystem = false,
+  }) async {
+    if (!skipSystem && await systemResolves(uri.host)) {
+      final plain = http.Client();
+      try {
+        return await run(plain).timeout(const Duration(seconds: 25));
+      } catch (e) {
+        // Only safe for reads: a POST may already have reached the server.
+        if (!retryable) rethrow;
+      } finally {
+        plain.close();
+      }
+    }
     final ip = await resolve(uri.host);
     if (ip == null) {
       throw ApiErr('Не удалось определить адрес ${uri.host}.\n'
-          'Проверьте VPN, «Частный DNS» и соединение, затем повторите.');
+          'Телефон не отвечает ни по своему DNS, ни через резервные серверы.\n'
+          'Проверьте мобильный интернет или Wi-Fi, отключите «Частный DNS», затем повторите.');
     }
     final httpClient = HttpClient()..findProxy = (u) => 'DIRECT';
     httpClient.connectionFactory = (u, proxyHost, proxyPort) async {
@@ -66,6 +96,13 @@ class _Doh {
 
 class Api {
   Api(this.token);
+
+  /// Plain GET that survives operator DNS filtering, used by the updater.
+  static Future<http.Response> fetch(Uri uri) => _Doh.send(
+        uri,
+        (c) => c.get(uri, headers: {'Accept': 'application/json'}),
+        retryable: true,
+      );
   final String? token;
 
   String _compatPath(String path) =>
@@ -125,7 +162,7 @@ class Api {
     } catch (e) {
       client.close();
       if (!_isHostLookup(e)) throw _network(e);
-      response = await _Doh.send(uri, (c) => _run(c, method, uri, body));
+      response = await _Doh.send(uri, (c) => _run(c, method, uri, body), skipSystem: true);
     }
     return _decode(response);
   }
@@ -154,7 +191,7 @@ class Api {
     } catch (e) {
       client.close();
       if (!_isHostLookup(e)) throw _network(e);
-      response = await _Doh.send(uri, (c) => c.get(uri, headers: _h));
+      response = await _Doh.send(uri, (c) => c.get(uri, headers: _h), skipSystem: true, retryable: true);
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw ApiErr('HTTP ${response.statusCode}', response.statusCode);
@@ -179,7 +216,7 @@ class Api {
     } catch (e) {
       client.close();
       if (!_isHostLookup(e)) throw _network(e);
-      response = await _Doh.send(uri, send);
+      response = await _Doh.send(uri, send, skipSystem: true);
     }
     dynamic body;
     try {
