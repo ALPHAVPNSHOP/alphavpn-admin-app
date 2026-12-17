@@ -75,6 +75,7 @@ class AppUpdater {
     StateSetter? refresh;
     var progress = 0.0;
     var received = 0;
+    var speed = 0.0;
     String? failure;
 
     unawaited(showDialog<void>(
@@ -95,8 +96,7 @@ class AppUpdater {
               ),
               const SizedBox(height: 10),
               Text(
-                failure ??
-                    '${(received / (1024 * 1024)).toStringAsFixed(1)} МБ · ${(progress * 100).toStringAsFixed(0)}%',
+                failure ?? _progressLine(received, progress, speed),
                 style: const TextStyle(color: kFog, fontSize: 12),
               ),
             ],
@@ -121,11 +121,19 @@ class AppUpdater {
       }
       final total = response.contentLength ?? ((feed['size'] as num?)?.toInt() ?? 0);
       final sink = file.openWrite();
-      await for (final chunk in response.stream) {
+      final started = DateTime.now();
+      var lastBeat = started;
+      await for (final chunk in response.stream.timeout(const Duration(seconds: 25))) {
         sink.add(chunk);
         received += chunk.length;
+        lastBeat = DateTime.now();
         if (total > 0) progress = (received / total).clamp(0.0, 1.0);
+        final elapsed = DateTime.now().difference(started).inMilliseconds;
+        speed = elapsed > 0 ? received / elapsed : 0;
         refresh?.call(() {});
+      }
+      if (DateTime.now().difference(lastBeat).inSeconds > 5) {
+        throw const ApiErr('Загрузка прервалась: сервер перестал присылать данные');
       }
       await sink.flush();
       await sink.close();
@@ -151,6 +159,46 @@ class AppUpdater {
       if (context.mounted) toast(context, failure ?? 'Загрузка прервана', err: true);
       return;
     }
-    await OpenFilex.open(path, type: 'application/vnd.android.package-archive');
+    final opened = await OpenFilex.open(path, type: 'application/vnd.android.package-archive');
+    if (!context.mounted) return;
+    if (opened.type != ResultType.done) {
+      toast(context, 'Установщик не открылся: ${opened.message}', err: true);
+      return;
+    }
+    await showDialog<void>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: kSurface,
+        title: const Text('Открыт системный установщик'),
+        content: const Text(
+          'Подтвердите установку в окне Android. Если окно не появилось или висит, '
+          'проверьте: разрешена ли установка из этого приложения (Настройки → Приложения → '
+          'AlphaVPN Admin → Установка неизвестных приложений) и хватает ли места на диске.',
+          style: TextStyle(fontSize: 13, height: 1.35),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Закрыть')),
+          FilledButton(
+            onPressed: () async {
+              Navigator.pop(d);
+              await OpenFilex.open(path!, type: 'application/vnd.android.package-archive');
+            },
+            child: const Text('Открыть ещё раз'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  static String _progressLine(int received, double progress, double speed) {
+    final mb = (received / (1024 * 1024)).toStringAsFixed(1);
+    final percent = (progress * 100).toStringAsFixed(0);
+    final rate = speed <= 0 ? '' : ' · ${(speed / (1024 * 1024)).toStringAsFixed(2)} МБ/с';
+    var eta = '';
+    if (speed > 0 && progress > 0 && progress < 1) {
+      final left = (received / progress - received) / speed;
+      eta = left < 60 ? ' · ~${left.round()} с' : ' · ~${(left / 60).ceil()} мин';
+    }
+    return '$mb МБ · $percent%$rate$eta';
   }
 }
