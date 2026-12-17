@@ -1,5 +1,69 @@
 part of 'main.dart';
 
+/// Resolves the API host without the system resolver.
+///
+/// Operator-side DNS filtering of VPN domains is common in Russia, and a failed
+/// lookup makes the whole app unusable. Both DoH endpoints are queried by IP, so
+/// they answer even when the system resolver returns nothing; the socket is then
+/// opened to that IP while TLS keeps the real hostname for SNI and certificate
+/// validation.
+class _Doh {
+  static String? _ip;
+  static DateTime _at = DateTime.fromMillisecondsSinceEpoch(0);
+
+  static Future<String?> resolve(String host) async {
+    if (_ip != null && DateTime.now().difference(_at) < const Duration(minutes: 10)) {
+      return _ip;
+    }
+    for (final url in [
+      'https://1.1.1.1/dns-query?name=$host&type=A',
+      'https://8.8.8.8/resolve?name=$host&type=A',
+    ]) {
+      try {
+        final r = await http
+            .get(Uri.parse(url), headers: {'Accept': 'application/dns-json'})
+            .timeout(const Duration(seconds: 6));
+        final data = jsonDecode(r.body);
+        final answers = data is Map ? (data['Answer'] as List? ?? []) : const [];
+        for (final a in answers) {
+          if (a is Map && a['type'] == 1 && '${a['data']}'.isNotEmpty) {
+            _ip = '${a['data']}';
+            _at = DateTime.now();
+            return _ip;
+          }
+        }
+      } catch (_) {
+        // Try the next resolver.
+      }
+    }
+    return null;
+  }
+
+  static Future<http.Response> send(Uri uri, Future<http.Response> Function(http.Client) run) async {
+    final ip = await resolve(uri.host);
+    if (ip == null) {
+      throw ApiErr('Не удалось определить адрес ${uri.host}.\n'
+          'Проверьте VPN, «Частный DNS» и соединение, затем повторите.');
+    }
+    final httpClient = HttpClient()..findProxy = (u) => 'DIRECT';
+    httpClient.connectionFactory = (u, proxyHost, proxyPort) async {
+      final task = await Socket.startConnect(ip, u.port);
+      if (u.scheme != 'https') {
+        return ConnectionTask.fromSocket<Socket>(task.socket, () {});
+      }
+      final socket = await task.socket;
+      final secure = await SecureSocket.secure(socket, host: u.host);
+      return ConnectionTask.fromSocket<Socket>(Future<Socket>.value(secure), () {});
+    };
+    final client = IOClient(httpClient);
+    try {
+      return await run(client).timeout(const Duration(seconds: 25));
+    } finally {
+      client.close();
+    }
+  }
+}
+
 class Api {
   Api(this.token);
   final String? token;
@@ -9,35 +73,64 @@ class Api {
 
   Uri u(String p) => Uri.parse('$kApi${_compatPath(p)}');
 
-  Future<dynamic> get(String path) => _req(() => http.get(u(path), headers: _h));
-  Future<dynamic> post(String path, [Map<String, dynamic>? body]) => _req(() => http.post(
-        u(path),
-        headers: {..._h, 'Content-Type': 'application/json'},
-        body: jsonEncode(body ?? {}),
-      ));
-  Future<dynamic> delete(String path) => _req(() => http.delete(u(path), headers: _h));
-
-  /// Raw body for endpoints that answer with CSV instead of JSON.
-  Future<String> getText(String path) async {
-    final r = await http.get(u(path), headers: _h).timeout(const Duration(seconds: 30));
-    if (r.statusCode < 200 || r.statusCode >= 300) {
-      throw ApiErr('HTTP ${r.statusCode}', r.statusCode);
-    }
-    return r.body;
-  }
-  Future<dynamic> patch(String path, Map<String, dynamic> body) => _req(() => http.patch(
-        u(path),
-        headers: {..._h, 'Content-Type': 'application/json'},
-        body: jsonEncode(body),
-      ));
+  Future<dynamic> get(String path) => _call('GET', path);
+  Future<dynamic> post(String path, [Map<String, dynamic>? body]) => _call('POST', path, body);
+  Future<dynamic> patch(String path, Map<String, dynamic> body) => _call('PATCH', path, body);
+  Future<dynamic> delete(String path) => _call('DELETE', path);
 
   Map<String, String> get _h => {
         'Accept': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
       };
 
-  Future<dynamic> _req(Future<http.Response> Function() send) async {
-    final r = await send().timeout(const Duration(seconds: 15));
+  Future<http.Response> _run(http.Client c, String method, Uri uri, Map<String, dynamic>? body) {
+    final headers = {..._h, if (body != null) 'Content-Type': 'application/json'};
+    final payload = body == null ? null : jsonEncode(body);
+    switch (method) {
+      case 'GET':
+        return c.get(uri, headers: _h);
+      case 'DELETE':
+        return c.delete(uri, headers: _h);
+      case 'PATCH':
+        return c.patch(uri, headers: headers, body: payload);
+      default:
+        return c.post(uri, headers: headers, body: payload);
+    }
+  }
+
+  static bool _isHostLookup(Object e) {
+    final text = '$e';
+    return e is SocketException ||
+        text.contains('Failed host lookup') ||
+        text.contains('No address associated');
+  }
+
+  static ApiErr _network(Object e) {
+    if (_isHostLookup(e)) {
+      return const ApiErr('Не удалось определить адрес сервера.\n'
+          'Проверьте VPN, «Частный DNS» и соединение, затем повторите.');
+    }
+    if (e is TimeoutException) {
+      return const ApiErr('Сервер не ответил вовремя. Повторите попытку.');
+    }
+    return ApiErr('Нет связи с сервером: $e');
+  }
+
+  Future<dynamic> _call(String method, String path, [Map<String, dynamic>? body]) async {
+    final uri = u(path);
+    http.Response response;
+    final client = http.Client();
+    try {
+      response = await _run(client, method, uri, body).timeout(const Duration(seconds: 15));
+    } catch (e) {
+      client.close();
+      if (!_isHostLookup(e)) throw _network(e);
+      response = await _Doh.send(uri, (c) => _run(c, method, uri, body));
+    }
+    return _decode(response);
+  }
+
+  dynamic _decode(http.Response r) {
     dynamic body;
     try {
       body = r.body.isEmpty ? <String, dynamic>{} : jsonDecode(r.body);
@@ -45,33 +138,61 @@ class Api {
       body = <String, dynamic>{};
     }
     if (r.statusCode < 200 || r.statusCode >= 300) {
-      final d = body is Map ? body['detail']?.toString() : null;
-      throw ApiErr(d ?? 'HTTP ${r.statusCode}', r.statusCode);
+      final detail = body is Map ? body['detail']?.toString() : null;
+      throw ApiErr(detail ?? 'HTTP ${r.statusCode}', r.statusCode);
     }
     return body;
   }
 
-  static Future<String> login(String user, String pass) async {
-    final r = await http
-        .post(
-          Uri.parse('$kApi/api/admin/mobile/auth/login'),
-          headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-          body: jsonEncode({
-            'username': user.trim(),
-            'password': pass,
-            'device_name': 'Alpha Admin Neon',
-          }),
-        )
-        .timeout(const Duration(seconds: 15));
-    Map body = {};
+  /// Raw body for endpoints that answer with CSV instead of JSON.
+  Future<String> getText(String path) async {
+    final uri = u(path);
+    http.Response response;
+    final client = http.Client();
     try {
-      body = jsonDecode(r.body) as Map;
-    } catch (_) {}
-    if (r.statusCode < 200 || r.statusCode >= 300) {
-      throw ApiErr(body['detail']?.toString() ?? 'Login failed (${r.statusCode})', r.statusCode);
+      response = await client.get(uri, headers: _h).timeout(const Duration(seconds: 30));
+    } catch (e) {
+      client.close();
+      if (!_isHostLookup(e)) throw _network(e);
+      response = await _Doh.send(uri, (c) => c.get(uri, headers: _h));
     }
-    final t = body['access_token']?.toString();
-    if (t == null || t.isEmpty) throw const ApiErr('No token');
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw ApiErr('HTTP ${response.statusCode}', response.statusCode);
+    }
+    return response.body;
+  }
+
+  static Future<String> login(String user, String pass) async {
+    final uri = Uri.parse('$kApi/api/admin/mobile/auth/login');
+    const headers = {'Content-Type': 'application/json', 'Accept': 'application/json'};
+    final payload = jsonEncode({
+      'username': user.trim(),
+      'password': pass,
+      'device_name': 'Alpha Admin Neon',
+    });
+    Future<http.Response> send(http.Client c) => c.post(uri, headers: headers, body: payload);
+
+    http.Response response;
+    final client = http.Client();
+    try {
+      response = await send(client).timeout(const Duration(seconds: 15));
+    } catch (e) {
+      client.close();
+      if (!_isHostLookup(e)) throw _network(e);
+      response = await _Doh.send(uri, send);
+    }
+    dynamic body;
+    try {
+      body = jsonDecode(response.body);
+    } catch (_) {
+      body = <String, dynamic>{};
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      final detail = body is Map ? body['detail']?.toString() : null;
+      throw ApiErr(detail ?? 'HTTP ${response.statusCode}', response.statusCode);
+    }
+    final t = body is Map ? body['access_token']?.toString() : null;
+    if (t == null || t.isEmpty) throw const ApiErr('Сервер не вернул токен');
     return t;
   }
 
