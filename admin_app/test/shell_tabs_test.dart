@@ -1,3 +1,4 @@
+// ignore: deprecated_member_use
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -11,7 +12,9 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(MaterialApp(home: CommandShell(token: 'test', onLogout: _noop)));
+    await tester.pumpWidget(
+      const MaterialApp(home: CommandShell(token: 'test', onLogout: _noop)),
+    );
     await tester.pump(const Duration(milliseconds: 400));
 
     for (final title in ['Узлы', 'Антифрод', 'Агент', 'Тарифы', 'Экосистема', 'Безопасность']) {
