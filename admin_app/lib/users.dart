@@ -142,6 +142,23 @@ class _UsersPageState extends State<UsersPage> {
                   },
                   child: const Text('Сбросить пароль и завершить сессии'),
                 ),
+                TextButton(
+                  onPressed: () async {
+                    if (!await ask(context, 'Удалить клиента $id?',
+                        body: 'Заказы и подписка останутся в архиве, вход будет закрыт.')) return;
+                    try {
+                      await Api(widget.token).delete('/api/admin/mobile/v3/users/$id');
+                      if (sheetContext.mounted) Navigator.pop(sheetContext);
+                      if (mounted) {
+                        toast(context, 'Клиент удалён');
+                        _fetch();
+                      }
+                    } catch (e) {
+                      if (mounted) toast(context, '$e', err: true);
+                    }
+                  },
+                  child: const Text('Удалить клиента', style: TextStyle(color: kHot)),
+                ),
                 const SizedBox(height: 12),
                 const Text('История заказов', style: TextStyle(fontWeight: FontWeight.w900)),
                 const SizedBox(height: 6),

@@ -19,6 +19,10 @@ part 'subs.dart';
 part 'money.dart';
 part 'help.dart';
 part 'misc.dart';
+part 'plans.dart';
+part 'trials.dart';
+part 'security.dart';
+part 'ecosystem.dart';
 part 'local_tools.dart';
 
 void main() => runApp(const AlphaAdminRoot());

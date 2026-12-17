@@ -94,11 +94,101 @@ class _MoneyPageState extends State<MoneyPage> {
                 if ((order['subscription_url'] ?? '').toString().isNotEmpty)
                   SelectableText('Ссылка подписки: ${order['subscription_url']}',
                     style: const TextStyle(color: kFog, fontSize: 12)),
+                const SizedBox(height: 16),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  OutlinedButton(
+                    onPressed: () => _showPlatega(id),
+                    child: const Text('Данные Platega'),
+                  ),
+                  OutlinedButton(
+                    onPressed: () => _refund(id, c),
+                    child: const Text('Вернуть деньги'),
+                  ),
+                  TextButton(
+                    onPressed: () => _deleteOrder(id, c),
+                    child: const Text('Удалить заказ', style: TextStyle(color: kHot)),
+                  ),
+                ]),
               ]),
             ),
           ),
         ),
       );
+    } catch (e) {
+      if (mounted) toast(context, '$e', err: true);
+    }
+  }
+
+
+  Future<void> _showPlatega(String id) async {
+    try {
+      final data = await Api(widget.token).get('/api/admin/mobile/v3/orders/$id/platega');
+      if (!mounted) return;
+      final text = const JsonEncoder.withIndent('  ').convert(data);
+      await showDialog<void>(
+        context: context,
+        builder: (d) => AlertDialog(
+          backgroundColor: kSurface,
+          title: Text('Платёж по заказу $id'),
+          content: SingleChildScrollView(
+            child: SelectableText(text, style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: text));
+                if (d.mounted) Navigator.pop(d);
+              },
+              child: const Text('Скопировать'),
+            ),
+            FilledButton(onPressed: () => Navigator.pop(d), child: const Text('Закрыть')),
+          ],
+        ),
+      );
+    } catch (e) {
+      if (mounted) toast(context, '$e', err: true);
+    }
+  }
+
+  Future<void> _refund(String id, BuildContext sheetContext) async {
+    if (!await ask(context, 'Оформить возврат по заказу $id?',
+        body: 'Платёж будет возвращён, доступ отозван согласно правилам возврата.')) return;
+    try {
+      await Api(widget.token).post('/api/admin/mobile/v3/orders/$id/refund');
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
+      if (mounted) {
+        toast(context, 'Возврат оформлен');
+        _fetch();
+      }
+    } catch (e) {
+      if (mounted) toast(context, '$e', err: true);
+    }
+  }
+
+  Future<void> _deleteOrder(String id, BuildContext sheetContext) async {
+    if (!await ask(context, 'Удалить заказ $id?', body: 'Удаление из базы необратимо.')) return;
+    try {
+      await Api(widget.token).delete('/api/admin/mobile/v3/orders/$id');
+      if (sheetContext.mounted) Navigator.pop(sheetContext);
+      if (mounted) {
+        toast(context, 'Заказ удалён');
+        _fetch();
+      }
+    } catch (e) {
+      if (mounted) toast(context, '$e', err: true);
+    }
+  }
+
+  Future<void> _export() async {
+    try {
+      final api = Api(widget.token);
+      final query = <String, String>{};
+      if (_c.text.trim().isNotEmpty) query['q_'] = _c.text.trim();
+      final path = '/api/admin/mobile/v3/orders/export';
+      final csv = await api.get(query.isEmpty ? path : '$path?${Uri(queryParameters: query).query}');
+      final text = csv is String ? csv : jsonEncode(csv);
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) toast(context, 'CSV скопирован в буфер обмена');
     } catch (e) {
       if (mounted) toast(context, '$e', err: true);
     }
@@ -120,7 +210,15 @@ class _MoneyPageState extends State<MoneyPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
-          const Pill('ТОЛЬКО ПРОСМОТР', color: kWarn),
+          Row(children: [
+            const Pill('ОПЕРАЦИИ ДОСТУПНЫ', color: kNeon),
+            const Spacer(),
+            TextButton.icon(
+              onPressed: _export,
+              icon: const Icon(Icons.download_outlined, size: 16),
+              label: const Text('CSV', style: TextStyle(fontSize: 12)),
+            ),
+          ]),
           const SizedBox(height: 10),
           TextField(
             controller: _c,

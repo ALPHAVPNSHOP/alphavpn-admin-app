@@ -148,3 +148,30 @@ Do not enable the timer against the production endpoint until the isolated
 test has passed and a separate production deployment has been explicitly
 approved. This repository change alone does not install or activate anything
 on the VPS.
+
+
+## mobile_admin_v3.py — паритет с веб-админкой
+
+`mobile_admin_v3.py` добавляет в мобильный API то, что раньше было только в веб-панели:
+тарифы (правка/сброс/удаление), триалы, возвраты и удаление заказов, данные Platega,
+экспорт заказов в CSV, удаление клиента, пароль администратора, веб-сессии, 2FA,
+сводку по экосистеме и агент (`plan`/`exec`).
+
+Логика не дублируется: роутер вызывает существующие обработчики `admin.py`,
+подменяя только зависимость авторизации на bearer-токен приложения.
+
+Установка:
+
+```bash
+cp mobile_admin_v3.py /opt/alphavpn/backend/
+# в docker-compose.yml рядом с другими модулями:
+#   - ./backend/mobile_admin_v3.py:/app/mobile_admin_v3.py:ro
+# в backend/main.py после app.include_router(mobile_admin_router):
+#   from mobile_admin_v3 import router as mobile_admin_v3_router
+#   app.include_router(mobile_admin_v3_router)
+docker compose up -d backend
+curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:8000/api/admin/mobile/v3/plans   # 401 = роутер на месте
+```
+
+На продакшене уже развёрнуто 17.12.2026 (бэкапы `backend/main.py.bak-mobile-v3-*`
+и `docker-compose.yml.bak-mobile-v3-*`).

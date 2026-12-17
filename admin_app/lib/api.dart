@@ -15,6 +15,7 @@ class Api {
         headers: {..._h, 'Content-Type': 'application/json'},
         body: jsonEncode(body ?? {}),
       ));
+  Future<dynamic> delete(String path) => _req(() => http.delete(u(path), headers: _h));
   Future<dynamic> patch(String path, Map<String, dynamic> body) => _req(() => http.patch(
         u(path),
         headers: {..._h, 'Content-Type': 'application/json'},
