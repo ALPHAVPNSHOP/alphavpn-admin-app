@@ -10,13 +10,25 @@ class CommandShell extends StatefulWidget {
 
 class _CommandShellState extends State<CommandShell> {
   int _tab = 0;
+  late final AlertsWatcher _alerts = AlertsWatcher(widget.token);
 
   @override
   void initState() {
     super.initState();
+    _alerts.onGrow = (n) {
+      if (mounted) toast(context, 'Новое событие в админке: непрочитанных $n');
+    };
+    _alerts.start();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) AppUpdater.check(context, silent: true);
     });
+  }
+
+  @override
+  void dispose() {
+    _alerts.stop();
+    _alerts.dispose();
+    super.dispose();
   }
 
   String? _uq, _sq, _oq;
@@ -47,7 +59,7 @@ class _CommandShellState extends State<CommandShell> {
       case 3: return MoneyPage(token: widget.token, q: _oq);
       case 4: return HelpPage(token: widget.token);
       case 5: return MiscPage(token: widget.token, kind: 'servers');
-      case 6: return MiscPage(token: widget.token, kind: 'notifications');
+      case 6: return AlertsPage(token: widget.token, watcher: _alerts);
       case 7: return MiscPage(token: widget.token, kind: 'audit');
       case 8: return MiscPage(token: widget.token, kind: 'settings');
       case 9: return AnalyticsPage(token: widget.token);
@@ -67,6 +79,17 @@ class _CommandShellState extends State<CommandShell> {
     if (index < 0 || index >= _titles.length) return;
     setState(() => _tab = index);
   }
+
+  /// Бейдж с числом непрочитанных событий на иконке вкладки.
+  Widget _badged(Widget child) => AnimatedBuilder(
+        animation: _alerts,
+        builder: (_, __) => Badge(
+          isLabelVisible: _alerts.unread > 0,
+          label: Text('${_alerts.unread}'),
+          backgroundColor: kHot,
+          child: child,
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -96,6 +119,11 @@ class _CommandShellState extends State<CommandShell> {
           ])),
           IconButton(tooltip: 'Поиск по системе', onPressed: _search, icon: const Icon(Icons.search)),
           IconButton(
+            tooltip: _alerts.unread > 0 ? 'Непрочитанных событий: ${_alerts.unread}' : 'События',
+            onPressed: () => _go(6),
+            icon: _badged(const Icon(Icons.notifications_active_outlined)),
+          ),
+          IconButton(
             tooltip: 'Проверить обновление',
             onPressed: () => AppUpdater.check(context),
             icon: const Icon(Icons.system_update_alt),
@@ -121,8 +149,10 @@ class _CommandShellState extends State<CommandShell> {
                     child: Icon(Icons.bolt, color: kHot, size: 28),
                   ),
                   destinations: List.generate(_titles.length, (i) => NavigationRailDestination(
-                    icon: Icon(_icons[i]),
-                    selectedIcon: Icon(_icons[i], color: kNeon),
+                    icon: i == 6 ? _badged(Icon(_icons[i])) : Icon(_icons[i]),
+                    selectedIcon: i == 6
+                        ? _badged(Icon(_icons[i], color: kNeon))
+                        : Icon(_icons[i], color: kNeon),
                     label: Text(_titles[i]),
                   )),
                 ),
@@ -158,7 +188,9 @@ class _CommandShellState extends State<CommandShell> {
                         for (final index in section.value)
                           ListTile(
                             dense: true,
-                            leading: Icon(_icons[index], color: _tab == index ? kNeon : kFog),
+                            leading: index == 6
+                                ? _badged(Icon(_icons[index], color: _tab == index ? kNeon : kFog))
+                                : Icon(_icons[index], color: _tab == index ? kNeon : kFog),
                             title: Text(_titles[index]),
                             trailing: _tab == index ? const Icon(Icons.check, color: kNeon, size: 18) : null,
                             onTap: () => Navigator.pop(c, index),

@@ -27,6 +27,7 @@ part 'subs.dart';
 part 'money.dart';
 part 'help.dart';
 part 'misc.dart';
+part 'alerts.dart';
 part 'plans.dart';
 part 'trials.dart';
 part 'security.dart';
