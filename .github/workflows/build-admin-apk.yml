@@ -39,24 +39,8 @@ jobs:
           mkdir -p "$HOME/.android"
           cp ../ci/debug.keystore "$HOME/.android/debug.keystore"
           chmod 600 "$HOME/.android/debug.keystore"
-      - name: Grant network and install permissions
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("android/app/src/main/AndroidManifest.xml")
-          s = p.read_text()
-          perms = [
-              'android.permission.INTERNET',
-              'android.permission.ACCESS_NETWORK_STATE',
-              'android.permission.REQUEST_INSTALL_PACKAGES',
-          ]
-          missing = [x for x in perms if x not in s]
-          if missing:
-              block = "".join('    <uses-permission android:name="%s"/>\n' % x for x in missing)
-              s = s.replace("    <application", block + "    <application", 1)
-              p.write_text(s)
-          print("added:", missing)
-          PY
+      - name: Grant permissions and enable notification support
+        run: python3 tools/android_push_setup.py
 
       - name: Resolve packages
         run: flutter pub get

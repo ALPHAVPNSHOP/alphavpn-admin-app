@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show DartPluginRegistrant;
 
 // ignore: deprecated_member_use
 import 'package:flutter/material.dart';
@@ -12,6 +13,9 @@ import 'package:http/io_client.dart';
 import 'package:open_filex/open_filex.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:workmanager/workmanager.dart';
 
 part 'theme.dart';
 part 'api.dart';
@@ -28,6 +32,7 @@ part 'money.dart';
 part 'help.dart';
 part 'misc.dart';
 part 'alerts.dart';
+part 'push.dart';
 part 'plans.dart';
 part 'trials.dart';
 part 'security.dart';
@@ -36,7 +41,11 @@ part 'agent.dart';
 part 'update.dart';
 part 'local_tools.dart';
 
-void main() => runApp(const AlphaAdminRoot());
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const AlphaAdminRoot());
+  unawaited(startAlertsBackground());
+}
 
 class AlphaAdminRoot extends StatelessWidget {
   const AlphaAdminRoot({super.key});

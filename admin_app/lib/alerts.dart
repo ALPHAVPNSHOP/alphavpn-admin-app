@@ -29,8 +29,8 @@ class AlertsWatcher extends ChangeNotifier {
 
   Future<void> refresh() async {
     try {
-      final r = await Api(token).get('/api/admin/mobile/alerts/count');
-      final n = r is Map && r['unread'] is num ? (r['unread'] as num).toInt() : 0;
+      final res = await AlertsPush.poll(token: token);
+      final n = res.unread;
       if (_prev != null && n > _prev!) onGrow?.call(n);
       _prev = n;
       if (n != unread) {

@@ -21,6 +21,7 @@ class _CommandShellState extends State<CommandShell> {
     _alerts.start();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) AppUpdater.check(context, silent: true);
+      unawaited(AlertsPush.askPermission());
     });
   }
 
