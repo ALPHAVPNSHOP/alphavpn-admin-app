@@ -18,6 +18,9 @@ PERMISSIONS = [
 
 DESUGAR = "com.android.tools:desugar_jdk_libs:2.1.4"
 
+# flutter_local_notifications 23 и androidx.core 1.19 требуют API 37.
+COMPILE_SDK = 37
+
 KEEP_XML = """<?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools"
     tools:keep="@mipmap/ic_launcher,@drawable/*" />
@@ -64,6 +67,20 @@ def patch_gradle() -> None:
     print("gradle patched:", path)
 
 
+def patch_compile_sdk() -> None:
+    for name in ("android/app/build.gradle.kts", "android/app/build.gradle"):
+        path = Path(name)
+        if not path.exists():
+            continue
+        text = path.read_text()
+        if path.suffix == ".kts":
+            text = text.replace("compileSdk = flutter.compileSdkVersion", f"compileSdk = {COMPILE_SDK}", 1)
+        else:
+            text = text.replace("compileSdkVersion flutter.compileSdkVersion", f"compileSdkVersion {COMPILE_SDK}", 1)
+        path.write_text(text)
+        print("compileSdk set:", name)
+
+
 def write_keep_rules() -> None:
     raw = Path("android/app/src/main/res/raw")
     raw.mkdir(parents=True, exist_ok=True)
@@ -73,5 +90,6 @@ def write_keep_rules() -> None:
 
 if __name__ == "__main__":
     patch_manifest()
+    patch_compile_sdk()
     patch_gradle()
     write_keep_rules()
