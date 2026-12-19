@@ -68,11 +68,16 @@ class AlertsPush {
     if (cursor != null && notify) {
       for (final item in items) {
         final seq = item['seq'];
-        await show(
-          '${item['title'] ?? 'Событие админки'}',
-          '${item['body'] ?? ''}',
-          seq is num ? seq.toInt() : item.hashCode,
-        );
+        try {
+          await show(
+            '${item['title'] ?? 'Событие админки'}',
+            '${item['body'] ?? ''}',
+            seq is num ? seq.toInt() : item.hashCode,
+          );
+        } catch (_) {
+          // Одно событие не должно блокировать остальные и сдвиг курсора:
+          // иначе сбой показа замораживает уведомления навсегда.
+        }
       }
     }
     if (next != null) await prefs.setInt(_cursorKey, next);
