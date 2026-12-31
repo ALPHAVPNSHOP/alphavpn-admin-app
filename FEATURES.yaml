@@ -1,0 +1,223 @@
+version: 1
+repo: alphavpn-admin-app
+features:
+  - id: admin.login.panel
+    title: "Вход панели + TOTP"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.biometric
+    title: "Биометрия"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.session.timeout
+    title: "Таймаут сессии"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.rbac
+    title: "RBAC"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.multipanel
+    title: "Мультипанель"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.audit
+    title: "Audit log"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.dashboard
+    title: "Dashboard с live-метриками"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.dashboard.charts
+    title: "Интерактивные графики, pull-to-refresh, skeleton"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.users.list
+    title: "Список юзеров: поиск, фильтры, сортировка, пагинация"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.users.card
+    title: "Карточка юзера: трафик, лимит, срок, статус, squads, HWID"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.users.crud
+    title: "Создание и редактирование юзера"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.users.renew
+    title: "Продление"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.users.reset
+    title: "Сброс трафика"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.users.toggle
+    title: "Включение и выключение"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.users.delete
+    title: "Удаление"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.users.bulk
+    title: "Bulk-операции"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.users.subscription
+    title: "Выдача подписки: ссылка, QR, share"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.users.notes
+    title: "Заметки и теги"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.nodes.list
+    title: "Список нод с метриками"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.nodes.toggle
+    title: "Включение и выключение ноды"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.nodes.restart
+    title: "Рестарт ноды"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.nodes.config
+    title: "Просмотр конфига ноды"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.nodes.squads
+    title: "Привязка к squads и hosts"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.nodes.alerts
+    title: "Аптайм и алерты"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.xray.editor
+    title: "Редактор Xray-JSON с валидацией и diff"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.hosts
+    title: "Hosts: Reality, SNI, fingerprints"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.squads
+    title: "Internal squads"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.profiles
+    title: "Config profiles"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.billing
+    title: "Infra-billing"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.tokens
+    title: "API-токены"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.subscription.settings
+    title: "Настройки подписочной страницы"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.health
+    title: "Health и версии"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.remoteconfig
+    title: "Remote config и feature flags"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.forcedupdate
+    title: "Forced и soft update"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.killswitch
+    title: "Kill switch"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.maintenance
+    title: "Maintenance mode"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.push
+    title: "FCM push и broadcast с сегментацией"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.announce
+    title: "Баннеры и announce"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.locations.priority
+    title: "Приоритет локаций"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.routing.defaults
+    title: "Дефолтные правила маршрутизации"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.metrics.product
+    title: "Метрики продукта: DAU/MAU, версии, конверсия"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.tickets
+    title: "Тикеты и чат через FastAPI"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.export
+    title: "Экспорт CSV и JSON"
+    required: true
+    status: pending
+    evidence: []
+  - id: admin.offline
+    title: "Offline-кэш с очередью мутаций"
+    required: true
+    status: pending
+    evidence: []

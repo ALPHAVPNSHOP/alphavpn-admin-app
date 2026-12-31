@@ -18,3 +18,15 @@ api-probe.txt
 # Не коммитить собранные APK
 apk/
 !app/libs/hev-socks5-tunnel.aar
+
+# Build outputs and secrets (never commit)
+*.apk
+*.aab
+*.jks
+.env
+.env.*
+__pycache__/
+*.pyc
+.openhands/state/
+/apk-extracted/
+/apk-check.zip

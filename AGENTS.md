@@ -123,3 +123,15 @@ Remnawave, отчётов проверок клиентов (`av_check_reports`)
 `tools/android_push_setup.py` добавляет разрешения (`POST_NOTIFICATIONS` и прочие),
 `compileSdk 37` (требование flutter_local_notifications 23), десугаринг и `keep.xml`.
 Менять настройки Android нужно в этом скрипте, иначе CI их перезапишет.
+
+## Обвязка репозитория (добавлено 2026-12-31)
+
+- `scripts/check.sh` — после каждой задачи: `flutter analyze` + `flutter test`.
+- `scripts/verify.sh` — полный гейт на вехах, пишет `build/verify_report.json`.
+- Пороги и применимость проверок: `scripts/gate.config.json` (экранов 15, покрытие 60%,
+  VPN-артефакты не требуются).
+- Хуки OpenHands в `.openhands/hooks/`: stop-гейт, guard от мутаций боевой панели,
+  контекст сессии. `guard.py` сверяет `.openhands/harness.sha256`.
+- Ветка разработки — `phase-0-harness`. Работа без пуша теряется: пушить после каждой задачи.
+- Docker в песочнице порты не публикует — использовать `--network host`.
+- Боевая панель 179.253.146.15 — только чтение.

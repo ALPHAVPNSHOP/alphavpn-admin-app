@@ -1,0 +1,6 @@
+{
+  "screen_min": 15,
+  "coverage_min": 60.0,
+  "require_vpn_artifacts": false,
+  "require_vpn_manifest": false
+}
